@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>域包与能力目录：120 个能力怎么找到 12 个 · Agent Platform at Scale</title>
+<title>域包与能力目录：选完域，就是 7 个能力 · Agent Platform at Scale</title>
 <style>
 :root{
   --paper:#fbf9f4; --paper-2:#f4f1e9; --ink:#1a1a1a; --ink-soft:#4a4a48;
@@ -223,21 +223,22 @@ blockquote p{margin:.4em 0}
   <aside class="rail">
     <div class="rail-inner">
       <div class="rail-label">本章目录</div>
-      <nav class="toc"><a href="#s1"><span>01</span>. 结论：120 个能力，主 Agent 一次只看见 12 个</a><a href="#s2"><span>02</span>. 三层对象，各有各的唯一来源</a><a href="#s3"><span>03</span>. CapabilityMeta：一个能力的十九个字段</a><a href="#s4"><span>04</span>. DomainPack：一个域的清单和阈值</a><a href="#s5"><span>05</span>. 120 个能力怎么摊到 18 个域</a><a href="#s6"><span>06</span>. 四层：L0 硬过滤、L1 选域、L2 召回、L3 召回工具</a><a href="#s7"><span>07</span>. 路由伪代码</a><a href="#s8"><span>08</span>. 三个集合分清楚，否则会出一个很难查的 bug</a><a href="#s9"><span>09</span>. 召回打分与阈值</a><a href="#s10"><span>10</span>. 没召回怎么办：四条路，外加一个回退开关</a><a href="#s11"><span>11</span>. 路由评测：540 条用例，四种规模</a><a href="#s12"><span>12</span>. 失败模式</a><a href="#s13"><span>13</span>. 否决与推翻条件</a><a href="#s14"><span>14</span>. 验收</a><a href="#s15"><span>15</span>. 复盘卡</a><a href="#s16"><span>16</span>. 延伸</a></nav>
+      <nav class="toc"><a href="#s1"><span>01</span>. 结论：选域这一刀已经砍到位，不用再排序</a><a href="#s2"><span>02</span>. 三层对象，各有各的唯一来源</a><a href="#s3"><span>03</span>. CapabilityMeta：一个能力的十九个字段</a><a href="#s4"><span>04</span>. DomainPack：一个域的清单</a><a href="#s5"><span>05</span>. 120 个能力怎么摊到 18 个域</a><a href="#s6"><span>06</span>. 四步：L0 硬过滤、L1 选域、整域注入、工具白名单</a><a href="#s7"><span>07</span>. 路由伪代码</a><a href="#s8"><span>08</span>. 三个集合分清楚，否则会出一个很难查的 bug</a><a href="#s9"><span>09</span>. 什么时候才需要域内排序</a><a href="#s10"><span>10</span>. 选错域怎么办：四条路，外加一个回退开关</a><a href="#s11"><span>11</span>. 评测：540 条用例，按域内能力数扫</a><a href="#s12"><span>12</span>. 失败模式</a><a href="#s13"><span>13</span>. 否决与推翻条件</a><a href="#s14"><span>14</span>. 验收</a><a href="#s15"><span>15</span>. 复盘卡</a><a href="#s16"><span>16</span>. 延伸</a></nav>
       <div class="rail-foot">商城方案</div>
     </div>
   </aside>
   <main class="content">
-    <article class="prose{{WIDE}}"><header class="ch-head"><div class="ch-ghost">M5</div><div class="ch-kicker">商城方案</div><h1>域包与能力目录：120 个能力怎么找到 12 个</h1><div class="ch-rule"></div></header>
-<blockquote><p>M4 冻结了 35 份配置，可 120 个能力不会一起写进主 Agent 的 prompt。</p><p>这一章讲三件事：一个能力怎么描述，18 个域包怎么分，路由怎么从 120 里选出 12 个。评审时要能对上某个具体能力，说出它在哪个域、靠什么被召回、召回失败又会怎样。</p></blockquote>
-<section class="sec" id="s1"><h2><span class="sec-num">01</span>1. 结论：120 个能力，主 Agent 一次只看见 12 个</h2>
-<div class="table-wrap"><table class="table"><thead><tr><th>数</th><th>值</th><th>它回答了什么问题</th></tr></thead><tbody><tr><td>域包</td><td>18</td><td>能力按什么分组</td></tr><tr><td>能力</td><td>120</td><td>一个能力的描述有多长</td></tr><tr><td>主 Agent 可见能力</td><td>≤12</td><td>一次 dispatch/plan 看到多少</td></tr><tr><td>子 Agent 可见工具</td><td>≤8–12</td><td>一个子 Agent 一次能调多少工具</td></tr><tr><td>单 run 计划项</td><td>≤8，常态 3–5</td><td>一次 run 真的会用几个</td></tr></tbody></table></div>
-<p>按每个能力的元数据 100–150 token 算，120 条全量注入就是 1.2–1.8 万 token，占掉上下文预算的一半以上。裁到 top-12 之后是 1,200–1,800 token，差不多差一个数量级；每一轮 dispatch、每一次 replan 都省下这笔钱。</p>
-<p>所以路由从第一章就存在：L0 定入口，L1 选 1–2 个域，L2 在域内召回 top-12，L3 给子 Agent 召回工具。四层里只有 L1 可能调一次小模型，其余都是规则加检索。</p>
+    <article class="prose{{WIDE}}"><header class="ch-head"><div class="ch-ghost">M5</div><div class="ch-kicker">商城方案</div><h1>域包与能力目录：选完域，就是 7 个能力</h1><div class="ch-rule"></div></header>
+<blockquote><p>M4 冻结了 35 份配置，可 120 个能力不会一起写进主 Agent 的 prompt。</p><p>这一章讲三件事：一个能力怎么描述，18 个域包怎么分，怎么从 120 个里缩到 4–18 个。评审时要能对上某个具体能力，说出它在哪个域、靠什么被选中、选错域又会怎样。</p></blockquote>
+<section class="sec" id="s1"><h2><span class="sec-num">01</span>1. 结论：选域这一刀已经砍到位，不用再排序</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>数</th><th>值</th><th>它回答了什么问题</th></tr></thead><tbody><tr><td>域包</td><td>18</td><td>能力按什么分组</td></tr><tr><td>能力</td><td>120</td><td>域均 6.7 个，最少 4、最多 9</td></tr><tr><td>选域后候选</td><td>1–2 个域，4–18 个</td><td>主 Agent 一次看到的能力全集</td></tr><tr><td>主 Agent 可见能力</td><td>所选域全量，≤18</td><td>没有 top_k</td></tr><tr><td>子 Agent 可见工具</td><td>≤8–12</td><td>白名单直接注入</td></tr><tr><td>单 run 计划项</td><td>≤8，常态 3–5</td><td>一次 run 真的会用几个</td></tr></tbody></table></div>
+<p>算账：每个能力的元数据 100–150 token，120 条全量注入 1.2–1.8 万 token。L1 选完域，平均 6.7 个，700–1,000 token；最坏是两个 9 个能力的域并上，18 个，1,800–2,700 token。省下的那十倍，在选域这一步就已经发生。</p>
+<p>剩下的 4–18 个不再排序。再排一次要从 18 个压到 12 个，省不到 900 token，换来的是 embedding 模型、向量索引、一套阈值、一份召回评测，按 M2 的 800ms 预算还要占 10–30ms。这个规模下不划算，所以 L2 召回不设：L0 硬过滤、L1 选域、整域注入、工具白名单，就这四步。</p>
+<p>门槛留给以后：单域超过 20 个能力（整域注入超过约 3,000 token），或者跨域并集超过 25 个，再回来看域内排序（第 9 节）。</p>
 </section>
 <section class="sec" id="s2"><h2><span class="sec-num">02</span>2. 三层对象，各有各的唯一来源</h2>
 <div class="table-wrap"><table class="table"><thead><tr><th>事实</th><th>唯一来源</th><th>为什么放这</th></tr></thead><tbody><tr><td>实现存在、入参 schema、kind、风险等级</td><td>代码里的 <code>CODE_CAPABILITIES</code></td><td>保证实现真存在，schema 无法伪造</td></tr><tr><td>描述、触发例句、tags、域、状态、owner、评测集</td><td><code>app:capability_registry</code> 配置单元</td><td>可运营调整，可发布、可回滚</td></tr><tr><td>模型、prompt、工具白名单、限额</td><td><code>agent:&lt;id&gt;</code> 配置单元（M4 的 35 份）</td><td>已有机制，不动</td></tr></tbody></table></div>
-<p>三份东西同名不同责：注册表回答"它是什么、何时用"，域包回答"这个域有哪些、阈值多少"，运行配置回答"跑起来用哪个模型、哪些工具"。改描述只动注册表，改话术只动配置单元，两者互不触发。</p>
+<p>三份东西同名不同责：注册表回答"它是什么、何时用"，域包回答"这个域有哪些、补哪句话"，运行配置回答"跑起来用哪个模型、哪些工具"。改描述只动注册表，改话术只动配置单元，两者互不触发。</p>
 <p>加载时做三方一致性校验，任何一条不过这个能力就置 <code>excluded</code> 并告警：注册表里的 <code>capability_id</code> 得在代码里存在且 kind 对得上；得有对应的已发布配置单元；<code>requires_write=true</code> 的 <code>risk_level</code> 得是 <code>MUTATION_CRITICAL</code>；声明了 <code>attachment_kinds</code> 的得是视觉能力；所属 <code>domain_id</code> 得在域包里；<code>status=active</code> 的得配了 <code>owner</code> 与 <code>eval_set_ref</code>。</p>
 </section>
 <section class="sec" id="s3"><h2><span class="sec-num">03</span>3. CapabilityMeta：一个能力的十九个字段</h2>
@@ -263,11 +264,11 @@ blockquote p{margin:.4em 0}
   &quot;priority&quot;: 90
 }</code></pre></figure>
 <p>十九个字段分成五组，各给一个读者：</p>
-<div class="table-wrap"><table class="table"><thead><tr><th>组</th><th>字段</th><th>给谁看</th></tr></thead><tbody><tr><td>身份</td><td><code>capability_id</code>、<code>kind</code></td><td>PlanValidator、加载校验</td></tr><tr><td>模型</td><td><code>display_name</code>、<code>description</code>、<code>dispatch_hint</code>、<code>trigger_examples</code></td><td>主 Agent 的 dispatch 投影</td></tr><tr><td>路由</td><td><code>domain_ids</code>、<code>tags</code>、<code>entry_types</code>、<code>attachment_kinds</code>、<code>priority</code>、<code>status</code></td><td>L0 硬过滤与 L2 打分</td></tr><tr><td>权限</td><td><code>requires_write</code>、<code>risk_level</code>、<code>input_schema</code></td><td>M6 的四层闸、PlanValidator、ToolGateway</td></tr><tr><td>治理</td><td><code>config_unit</code>、<code>version</code>、<code>owner</code>、<code>eval_set_ref</code></td><td>发布、审计、评测</td></tr></tbody></table></div>
-<p><code>description</code> 面向模型，一句话讲"做什么、输入什么、输出什么"；<code>dispatch_hint</code> 是路由用的短句，要互斥、要带用户的说法；<code>trigger_examples</code> 是 3–8 条典型表达，召回与评测两头都用。两个字段别写成一回事——<code>trigger_examples</code> 写得像用户，<code>description</code> 写得像接口。</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>组</th><th>字段</th><th>给谁看</th></tr></thead><tbody><tr><td>身份</td><td><code>capability_id</code>、<code>kind</code></td><td>PlanValidator、加载校验</td></tr><tr><td>模型</td><td><code>display_name</code>、<code>description</code>、<code>dispatch_hint</code>、<code>trigger_examples</code></td><td>主 Agent 的 dispatch 投影、L1 路由的例句</td></tr><tr><td>路由</td><td><code>domain_ids</code>、<code>tags</code>、<code>entry_types</code>、<code>attachment_kinds</code>、<code>priority</code>、<code>status</code></td><td>L0 硬过滤、L1 选域、注入顺序</td></tr><tr><td>权限</td><td><code>requires_write</code>、<code>risk_level</code>、<code>input_schema</code></td><td>M6 的四层闸、PlanValidator、ToolGateway</td></tr><tr><td>治理</td><td><code>config_unit</code>、<code>version</code>、<code>owner</code>、<code>eval_set_ref</code></td><td>发布、审计、评测</td></tr></tbody></table></div>
+<p><code>description</code> 面向模型，一句话讲"做什么、输入什么、输出什么"；<code>dispatch_hint</code> 是给主 Agent 的短句，要互斥、要带用户的说法；<code>trigger_examples</code> 是 3–8 条典型表达，给 L1 路由看，也进评测集。几个字段别写成一回事——<code>trigger_examples</code> 写得像用户，<code>description</code> 写得像接口。</p>
 <p><code>entry_types</code> 决定这个能力出现在哪个产品面。C 端的 <code>c.after_sale.view</code> 写 <code>["c_service"]</code>，商家端的 <code>b.after_sale.view</code> 写 <code>["b_workbench"]</code>，两条能力、两个域、两份评测集。M3 说过的"同名不同权拆两条能力"，在目录里的落点就是 <code>entry_types</code> 不同。</p>
 </section>
-<section class="sec" id="s4"><h2><span class="sec-num">04</span>4. DomainPack：一个域的清单和阈值</h2>
+<section class="sec" id="s4"><h2><span class="sec-num">04</span>4. DomainPack：一个域的清单</h2>
 <figure class="code code--lang"><span class="code-lang">json</span><button class="copy" type="button">复制</button><pre><code>{
   &quot;schema_version&quot;: 1,
   &quot;domain_id&quot;: &quot;c.after_sale&quot;,
@@ -285,33 +286,39 @@ blockquote p{margin:.4em 0}
   &quot;prompt_additions&quot;: {
     &quot;dispatch&quot;: &quot;本域只处理 C 端买家的售后单；商家审核走 b.after_sale 域。&quot;
   },
-  &quot;routing&quot;: {&quot;top_k&quot;: 12, &quot;min_score&quot;: 0.2, &quot;max_domains&quot;: 2},
+  &quot;selection&quot;: {&quot;max_domains&quot;: 2, &quot;inject&quot;: &quot;whole_domain&quot;},
   &quot;allowed_tenants&quot;: [&quot;*&quot;],
   &quot;version&quot;: &quot;v2&quot;
 }</code></pre></figure>
-<p>域包管四件事：域内有哪些能力、优先级多少、路由阈值多大、这个域给模型补一句什么。<code>prompt_additions</code> 的合并顺序是全局 system、平台与租户规则、域包规则，后一层不能放宽前一层的红线。<code>allowed_tenants</code> 是灰度用的，先给 <code>t_pilot</code> 看，再放 <code>*</code>。</p>
-<p>一个能力可以挂多个 <code>domain_ids</code>，比如 <code>c.promo.price_protect</code> 同时挂 <code>c.promo</code> 与 <code>c.after_sale</code>。域包只放 <code>capability_id</code> 与优先级，能力本体只在注册表里存一份；同一能力被两个域命中时，取最高分、记主域、只注入一次。</p>
+<p>域包管三件事：域内有哪些能力、它们的 <code>priority</code>、这个域给模型补一句什么。<code>selection.max_domains</code> 管 L1 最多选几个域，<code>inject: whole_domain</code> 写死"整域注入，不截断"。</p>
+<p><code>prompt_additions</code> 的合并顺序是全局 system、平台与租户规则、域包规则，后一层不能放宽前一层的红线。<code>allowed_tenants</code> 是灰度用的，先给 <code>t_pilot</code> 看，再放 <code>*</code>。</p>
+<p><code>priority</code> 在整域注入下只决定 prompt 里的排列顺序，不决定"选不选"——一个域的能力全在，顺序对结果的影响有限。它留着是为了第 9 节那条域内排序的退化路径。</p>
+<p>一个能力可以挂多个 <code>domain_ids</code>，比如 <code>c.promo.price_protect</code> 同时挂 <code>c.promo</code> 与 <code>c.after_sale</code>。域包只放 <code>capability_id</code> 与优先级，能力本体只在注册表里存一份；同一能力被两个域命中时，按 <code>capability_id</code> 去重，只注入一次。</p>
 </section>
 <section class="sec" id="s5"><h2><span class="sec-num">05</span>5. 120 个能力怎么摊到 18 个域</h2>
 <div class="table-wrap"><table class="table"><thead><tr><th>域包</th><th>能力数</th><th>子 Agent</th><th>代表能力</th></tr></thead><tbody><tr><td><code>c.pre_sale</code></td><td>8</td><td>1</td><td><code>c.pre_sale.recommend</code>、<code>c.pre_sale.compare</code></td></tr><tr><td><code>c.product</code></td><td>7</td><td>1</td><td><code>c.product.params</code>、<code>c.product.review_summary</code></td></tr><tr><td><code>c.order</code></td><td>8</td><td>2</td><td><code>c.order.view</code>、<code>c.order.address_change</code></td></tr><tr><td><code>c.after_sale</code></td><td>8</td><td>2</td><td><code>c.after_sale.view</code>、<code>c.after_sale.apply</code></td></tr><tr><td><code>c.invoice</code></td><td>4</td><td>1</td><td><code>c.invoice.apply</code>、<code>c.invoice.reissue</code></td></tr><tr><td><code>c.promo</code></td><td>6</td><td>1</td><td><code>c.promo.coupon</code>、<code>c.promo.price_protect</code></td></tr><tr><td><code>c.member</code></td><td>5</td><td>1</td><td><code>c.member.points</code>、<code>c.member.level</code></td></tr><tr><td><code>c.payment</code></td><td>5</td><td>1</td><td><code>c.payment.fail</code>、<code>c.payment.method</code></td></tr><tr><td><code>c.complaint</code></td><td>4</td><td>1</td><td><code>c.complaint.create</code>、<code>c.complaint.progress</code></td></tr><tr><td><code>c.service</code></td><td>5</td><td>1</td><td><code>c.service.appointment</code>、<code>c.service.warranty</code></td></tr><tr><td><code>b.reception</code></td><td>9</td><td>1</td><td><code>b.reception.reply</code>、<code>b.reception.handoff</code></td></tr><tr><td><code>b.order</code></td><td>9</td><td>2</td><td><code>b.order.ship</code>、<code>b.order.batch_ship</code></td></tr><tr><td><code>b.after_sale</code></td><td>9</td><td>2</td><td><code>b.after_sale.approve</code>、<code>b.after_sale.amount</code></td></tr><tr><td><code>b.catalog</code></td><td>8</td><td>2</td><td><code>b.catalog.price_set</code>、<code>b.catalog.stock</code></td></tr><tr><td><code>b.marketing</code></td><td>6</td><td>1</td><td><code>b.marketing.campaign</code>、<code>b.marketing.coupon</code></td></tr><tr><td><code>b.analytics</code></td><td>4</td><td>1</td><td><code>b.analytics.daily</code>、<code>b.analytics.conversion</code></td></tr><tr><td><code>p.policy</code></td><td>9</td><td>1</td><td><code>p.policy.complaint_judge</code>、<code>p.policy.rule_lookup</code></td></tr><tr><td><code>p.risk</code></td><td>6</td><td>2</td><td><code>p.risk.signal</code>、<code>p.risk.case</code></td></tr></tbody></table></div>
-<p>十八行加起来 120，和 M1 的预设一致：C 端 10 域 60 个，商家端 6 域 45 个，平台端 2 域 15 个。一个域平均 6.7 个能力——这个数比 <code>top_k=12</code> 还小，是故意的：单域请求的候选池本来就装不满 12 个，跨两个域才会接近上限。</p>
-<p>域数只有 18，L1 的路由提示词只要放"域 id 加一句话描述"18 行，约 600–900 token。这条提示词是所有域共享的，不进用户的上下文预算——它只在 L1 那一次小模型调用里出现。</p>
+<p>十八行加起来 120，和 M1 的预设一致：C 端 10 域 60 个，商家端 6 域 45 个，平台端 2 域 15 个。单域 4 到 9 个，平均 6.7。选一个域，候选是 4–9 条；两个域并集，最坏 9+9=18 条。注入的提示量：单域 600–1,350 token，最坏 1,800–2,700 token。</p>
+<p>域数只有 18，L1 的提示词只要放"域 id 加一句话描述"18 行，约 600–900 token。这条提示词是所有域共享的，不进用户的上下文预算——它只在 L1 那一次小模型调用里出现。</p>
+<p>把 <code>top_k=12</code> 的账也算清：单域 6.7 个，12 比它还大，这个截断根本不会发生。真正会截断的只有跨两个 9 个能力的域时（18→12），砍掉 6 个、省 900 token——代价是可能砍掉该用的那个。不划算。</p>
 </section>
-<section class="sec" id="s6"><h2><span class="sec-num">06</span>6. 四层：L0 硬过滤、L1 选域、L2 召回、L3 召回工具</h2>
+<section class="sec" id="s6"><h2><span class="sec-num">06</span>6. 四步：L0 硬过滤、L1 选域、整域注入、工具白名单</h2>
 <figure class="diagram"><pre class="mermaid">flowchart TB
   Q[&quot;一次请求&lt;br/&gt;输入 · 主体 · 入口 · 附件&quot;] --&gt; L0[&quot;L0 入口预路由 · 确定性&lt;br/&gt;task_type / 租户订阅 / 角色 / 附件 kind&quot;]
   L0 --&gt;|&quot;命中 fixed_flows[task_type]&quot;| FF[&quot;固定 Flow，不进域路由&quot;]
   L0 --&gt; L1[&quot;L1 域路由&lt;br/&gt;18 个域选 1–2 个&quot;]
-  L1 --&gt; L2[&quot;L2 能力召回&lt;br/&gt;域内候选 → top-12&quot;]
-  L2 --&gt; CAT[&quot;模型可见目录 · ≤12 条&quot;]
-  CAT --&gt; MA[&quot;主 Agent dispatch / plan&quot;]
-  MA --&gt; L3[&quot;L3 工具召回&lt;br/&gt;子 Agent 的工具 ≤8–12&quot;]
-  L3 --&gt; TG[&quot;ToolGateway&quot;]</pre></figure>
-<div class="table-wrap"><table class="table"><thead><tr><th>层</th><th>输入</th><th>做什么</th><th>输出</th><th>耗时</th><th>调模型吗</th></tr></thead><tbody><tr><td>L0</td><td><code>task_type</code>、<code>entry_type</code>、租户订阅、角色、附件 <code>kind</code></td><td>硬过滤，命中固定流程就短路</td><td>候选域池（≤18）</td><td>&lt;1 毫秒</td><td>否</td></tr><tr><td>L1</td><td>用户输入、附件概要、域清单</td><td>规则优先，退回一次轻量分类</td><td>1–2 个 <code>domain_id</code></td><td>规则 &lt;1 毫秒；模型 60–120 毫秒</td><td>可能 1 次小模型</td></tr><tr><td>L2</td><td>域内候选池、用户输入</td><td>硬过滤、词法、向量融合、保底</td><td>≤12 个候选带分数</td><td>10–30 毫秒</td><td>通常否</td></tr><tr><td>L3</td><td>子 Agent 的 goal 与入参、工具元数据</td><td>同一套召回逻辑</td><td>≤8–12 个工具</td><td>5–15 毫秒</td><td>否</td></tr></tbody></table></div>
-<p>M2 的 800ms 预算里，"路由加模型首字"共 380ms。路由这一段的目标是 p95 ≤80ms，规则命中的路径 ≤5ms；L1 只有在规则没命中时才调一次小模型，它也算在 80ms 里。</p>
+  L1 --&gt; INJ[&quot;整域注入&lt;br/&gt;所选域的全部能力 · 4–18 条&quot;]
+  INJ --&gt; MA[&quot;主 Agent dispatch / plan&quot;]
+  MA --&gt; TL[&quot;工具白名单&lt;br/&gt;子 Agent 的工具 ≤8–12&quot;]
+  TL --&gt; TG[&quot;ToolGateway&quot;]</pre></figure>
+<div class="table-wrap"><table class="table"><thead><tr><th>步</th><th>输入</th><th>做什么</th><th>输出</th><th>耗时</th><th>调模型吗</th></tr></thead><tbody><tr><td>L0</td><td><code>task_type</code>、<code>entry_type</code>、租户订阅、角色、附件 <code>kind</code></td><td>硬过滤，命中固定流程就短路</td><td>候选域池（≤18）</td><td>&lt;1 毫秒</td><td>否</td></tr><tr><td>L1</td><td>用户输入、附件概要、域清单</td><td>规则优先，退回一次轻量分类</td><td>1–2 个 <code>domain_id</code></td><td>规则 &lt;1 毫秒；模型 60–120 毫秒</td><td>可能 1 次小模型</td></tr><tr><td>整域注入</td><td>所选域的 <code>capabilities</code></td><td>全量取出，不排序、不截断</td><td>4–18 条描述</td><td>&lt;1 毫秒</td><td>否</td></tr><tr><td>工具注入</td><td>子 Agent 的 <code>tools</code> 白名单</td><td>直接投影</td><td>≤8–12 个工具</td><td>&lt;1 毫秒</td><td>否</td></tr></tbody></table></div>
+<p>M2 的 800ms 预算里，"路由加模型首字"共 380ms。路由这一段的目标是 p95 ≤80ms，规则命中的路径 ≤5ms；L1 只有在规则没命中时才调一次小模型，它也算在 80ms 里。整域注入不花时间，剩下的是给模型首字。</p>
+<p>一个容易反过来的判断：以为 top_k 是省钱的那一步。实际省钱的是选域——120 到 7 已经发生完了；再从 7 个里选 5 个，省下的是几百 token。</p>
 </section>
 <section class="sec" id="s7"><h2><span class="sec-num">07</span>7. 路由伪代码</h2>
-<figure class="code code--lang"><span class="code-lang">python</span><button class="copy" type="button">复制</button><pre><code>async def select_catalog(ctx, run_ctx, registry, packs):
+<figure class="code code--lang"><span class="code-lang">python</span><button class="copy" type="button">复制</button><pre><code>WHOLE_DOMAIN_LIMIT = 20   # 单域超过它才需要域内排序；120 规模下不触发
+MAX_DOMAINS = 2
+
+async def select_catalog(ctx, run_ctx, registry, packs):
     # L0：不调模型，先砍掉无权、入口不符、状态不对的
     if run_ctx.task_type in FIXED_FLOWS:
         return FixedFlow(FIXED_FLOWS[run_ctx.task_type])
@@ -325,59 +332,57 @@ blockquote p{margin:.4em 0}
 
     # L1：规则先来；18 个域，规则命中不了才调小模型
     domains = rule_domains(run_ctx, pool) \
-              or await domain_router(run_ctx.input, pool, k=ctx.max_domains)
+              or await domain_router(run_ctx.input, pool, k=MAX_DOMAINS)
 
-    # L2：域内召回，硬过滤 → 打分 → 阈值 → top_k → 保底
-    cand = []
-    for d in domains:
-        pack = packs[d]
-        sub = [m for m in pool if d in m.domain_ids]
-        cand += recall(run_ctx.input, sub, top_k=pack.routing.top_k,
-                       min_score=pack.routing.min_score)
-    cand = must_include(run_ctx, cand) + top_sorted(cand, k=ctx.top_k)[:ctx.top_k]
-    return RouterDecision(domains=domains, candidates=dedupe(cand))</code></pre></figure>
-<p><code>must_include</code> 有三类保底：用户显式说了能力名，附件 <code>kind</code> 唯一对应一个视觉能力，以及安全拒答或转人工的兜底能力。保底的能力先占位，剩下的名额才给分数排序。保底最多占 2 个名额，否则它会把 top-12 填满，等于又回到全量。</p>
+    # 整域注入：所选域的候选全给，按 capability_id 去重
+    caps = dedupe(m for d in domains for m in pool if d in m.domain_ids)
+    if len(caps) &gt; WHOLE_DOMAIN_LIMIT:
+        caps = await rank_within_domain(run_ctx.input, caps, top_k=12)
+    return RouterDecision(domains=domains, candidates=caps)</code></pre></figure>
+<p><code>dedupe</code> 按 <code>capability_id</code> 去重——一个能力可以挂两个域。<code>rank_within_domain</code> 在 120 的规模下永远不会进入，它是第 9 节那条退化路径，等某个域长到 21 条才启用。这份代码里没有 <code>min_score</code>、没有 <code>must_include</code>、没有分数：整域注入之后，不存在"没被召回"这回事。</p>
 </section>
 <section class="sec" id="s8"><h2><span class="sec-num">08</span>8. 三个集合分清楚，否则会出一个很难查的 bug</h2>
-<div class="table-wrap"><table class="table"><thead><tr><th>集合</th><th>内容</th><th>进 Prompt 吗</th><th>模型能在计划里选吗</th></tr></thead><tbody><tr><td><code>model_selectable</code></td><td>本次召回 top-K 加保底</td><td>是</td><td>是，<code>PlanValidator</code> 按它校验</td></tr><tr><td><code>internal_flow_ids</code></td><td><code>forced_flow_id</code>、<code>fallback_flow_id</code>、<code>fixed_flows</code></td><td>否</td><td>否，由入口或降级路径确定性触发</td></tr><tr><td>全量白名单</td><td><code>flow:main_agent.orchestration.subagents</code></td><td>否</td><td>否，只是召回池与权限上限</td></tr></tbody></table></div>
-<p>三者最容易混的是中间那个。<code>fallback_flow</code> 得一直在运行时可解析的投影里（降级要用），又不能写进主 Agent 的 prompt 让它随意选；<code>PlanValidator</code> 用 <code>model_selectable</code> 做二次校验，模型幻觉出的、没被召回的能力会被拒；<code>fast_path</code> 的目标能力不在 <code>model_selectable</code> 里时，升级到 <code>complex_path</code>，不硬走。</p>
-<p>有一点要说透：召回只缩小候选范围，不管安全边界。<code>ToolGateway</code> 的授权、<code>ToolGrant</code> 的读写字、HITL 确认、前置护栏一条都不动。召回错了，能造成的后果是被拒或者走澄清，不会变成越权。</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>集合</th><th>内容</th><th>进 Prompt 吗</th><th>模型能在计划里选吗</th></tr></thead><tbody><tr><td><code>model_selectable</code></td><td>所选域的全部能力（经 L0 过滤）</td><td>是</td><td>是，<code>PlanValidator</code> 按它校验</td></tr><tr><td><code>internal_flow_ids</code></td><td><code>forced_flow_id</code>、<code>fallback_flow_id</code>、<code>fixed_flows</code></td><td>否</td><td>否，由入口或降级路径确定性触发</td></tr><tr><td>全量白名单</td><td><code>flow:main_agent.orchestration.subagents</code></td><td>否</td><td>否，只是候选池与权限上限</td></tr></tbody></table></div>
+<p>三者最容易混的是中间那个。<code>fallback_flow</code> 得一直在运行时可解析的投影里（降级要用），又不能写进主 Agent 的 prompt 让它随意选；<code>PlanValidator</code> 用 <code>model_selectable</code> 做二次校验，模型幻觉出的、不在所选域里的能力会被拒；<code>fast_path</code> 的目标能力不在 <code>model_selectable</code> 里时，升级到 <code>complex_path</code>，不硬走。</p>
+<p>有一点要说透：选域只缩小候选范围，不管安全边界。<code>ToolGateway</code> 的授权、<code>ToolGrant</code> 的读写字、HITL 确认、前置护栏一条都不动。域选错了，能造成的后果是被拒或者走澄清，不会变成越权。</p>
 </section>
-<section class="sec" id="s9"><h2><span class="sec-num">09</span>9. 召回打分与阈值</h2>
-<p>分数是四项的加权和：词法匹配（<code>tags</code> / <code>display_name</code> / <code>dispatch_hint</code> 对 query 的 BM25）、向量相似度（query 对 <code>trigger_examples</code> 的余弦）、结构化加分（附件 <code>kind</code> 精确匹配、<code>task_type</code> 映射、用户点名），以及归一化后的 <code>priority</code>。一项典型配比是 0.45 词法、0.45 向量、0.10 优先级，结构化加分单独加 0.3。</p>
-<p><code>min_score</code> 是 0.2：低于它的不进候选，哪怕候选数还没到 12。宁可召回少于 12 个，也少见一批不相关的能力。数量不够时按 <code>priority</code> 补，仍然不够就接受空位——空位比噪声安全。</p>
-<p>阈值不是拍出来就定的。它靠下面的评测集校准：召回率要过线，误召回率也要压在 30% 以内。改阈值要重新跑一遍评测，改完不能只看召回率，还要看 dispatch 准确率和 token 用量。</p>
+<section class="sec" id="s9"><h2><span class="sec-num">09</span>9. 什么时候才需要域内排序</h2>
+<p>现在不排序不代表永远不。三个触发条件，任一满足就回来评审：</p>
+<ol><li>单域 active 能力超过 20 条，整域注入约 3,000 token；</li><li>一次请求的候选并集超过 25 条；</li><li>整域注入的 token 超过总上下文预算的 30%。</li></ol>
+<p>到了那一步，排序按成本分两段上。先上词法（BM25 对 <code>tags</code>、<code>display_name</code>、<code>dispatch_hint</code>），一个倒排索引，没有 embedding 成本；<code>top_k</code> 12、<code>min_score</code> 0.2 也从那时才开始有意义。词法跑一轮 Recall@12 低于 95%，才引入向量：那时才会多出一个 embedding 模型、一份索引（内存矩阵或 pgvector）、一套版本管理，以及 <code>must_include</code> 的 2 个保底名额。</p>
+<p>在那之前，唯一的"省事版排序"是拿 <code>priority</code> 截前 12 条。它能省 token，但会固定砍掉低优先的能力，而且要维护一份准确的优先级——那本身就是一份排序。不如把这笔钱和时间省下来。</p>
 </section>
-<section class="sec" id="s10"><h2><span class="sec-num">10</span>10. 没召回怎么办：四条路，外加一个回退开关</h2>
-<div class="table-wrap"><table class="table"><thead><tr><th>情况</th><th>动作</th><th>不做的事</th></tr></thead><tbody><tr><td>候选为空</td><td>走 <code>clarify</code>，或者 <code>direct_answer</code></td><td>不把全量目录兜底塞回 prompt</td></tr><tr><td>召回数 1–2 个、语义模糊</td><td>加一个默认域包的 top-K</td><td>不扩成 3–4 个域</td></tr><tr><td>执行中才发现要另一个域</td><td>带 observations 重调一次路由，最多扩 1 次</td><td>不让子 Agent 自己去找能力</td></tr><tr><td>域路由置信度低于阈值</td><td>取两个域做并集，域总数仍 ≤ <code>max_domains</code></td><td>不直接取全量域</td></tr><tr><td>要把路由整个关掉</td><td><code>routing.enabled=false</code>，行为退回全量白名单</td><td>不做一半开一半关</td></tr></tbody></table></div>
-<p><code>routing.enabled=false</code> 是回退开关：上了新路由出了事，改一个字段、发一次配置单元就回去了，行为回到改动前。这个开关的代价是 120 个能力又全进 prompt 了，所以它只当救急用。</p>
+<section class="sec" id="s10"><h2><span class="sec-num">10</span>10. 选错域怎么办：四条路，外加一个回退开关</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>情况</th><th>动作</th><th>不做的事</th></tr></thead><tbody><tr><td>两个域都像</td><td>并集，域总数仍 ≤ <code>max_domains</code>（2）</td><td>不扩成 3–4 个域</td></tr><tr><td>规则都不中、小模型置信度 &lt; 0.7</td><td>同样取两个域做并集</td><td>不直接取全量 18 个域</td></tr><tr><td>执行中才发现要另一个域</td><td>带 observations 重调一次路由，最多扩 1 次</td><td>不让子 Agent 自己去找能力</td></tr><tr><td>候选为空</td><td>走 <code>clarify</code>，或者 <code>direct_answer</code></td><td>不把全量 120 条塞回 prompt</td></tr><tr><td>要把路由整个关掉</td><td><code>routing.enabled=false</code>，回退为全量 120 条注入</td><td>不做一半开一半关</td></tr></tbody></table></div>
+<p><code>routing.enabled=false</code> 是回退开关：上了新路由出了事，改一个字段、发一次配置单元就回去了，行为回到改动前。它的代价是 120 个能力又全进 prompt（1.2–1.8 万 token），所以只当救急用。</p>
+<p>域选窄了的代价是"该用的能力不在所选域里"。出路只有两条：带 observations 扩域一次，或者澄清。禁止子 Agent 自己去找别的域——那会绕过 L1 的计数与审计。</p>
 </section>
-<section class="sec" id="s11"><h2><span class="sec-num">11</span>11. 路由评测：540 条用例，四种规模</h2>
+<section class="sec" id="s11"><h2><span class="sec-num">11</span>11. 评测：540 条用例，按域内能力数扫</h2>
 <p>评测集 <code>eval_routing</code> 共 540 条，一条用例五个字段：<code>input</code>、<code>attachments</code>（<code>kind</code> 列表）、<code>expected_domains</code>、<code>expected_capabilities</code>、<code>catalog_scale</code>。其中单域 360 条，跨域 120 条，无关或该澄清的 60 条。</p>
-<div class="table-wrap"><table class="table table--spec"><thead><tr><th>指标</th><th>目标</th><th>怎么算</th></tr></thead><tbody><tr><td>域路由准确率</td><td>≥95%</td><td>预测域集合与期望的交并比</td></tr><tr><td>召回率 Recall@12</td><td>≥98%</td><td>期望能力里进了 top-12 的比例</td></tr><tr><td>dispatch 准确率</td><td>≥92%</td><td>dispatch 选中的能力与期望一致</td></tr><tr><td>非法计划率</td><td>≤0.5%</td><td>计划里出现未召回能力的 run 占比</td></tr><tr><td>路由耗时</td><td>p95 ≤80ms，规则路径 ≤5ms</td><td>从收到请求到返回 <code>RouterDecision</code></td></tr></tbody></table></div>
-<p>同一次评测跑四个目录规模：20、50、100、500。观察的规律是"规模一上去，召回率下降、TTFT（Time To First Token，首 token 延迟）变差"。下降超过 3–5 个百分点，就算是触到边界，需要改阈值、改召回，或者进到下一个形态。</p>
-<p>在线看两个日志：<code>agent.capability_routed</code> 带 <code>domain_ids</code>、<code>catalog_size</code>、<code>candidate_count</code>、<code>strategy</code>、<code>latency_ms</code>；<code>agent.plan.validation_failed</code> 看非法能力生成率。告警线：召回兜底率突增、clarify 率突增、路由 p95 超过 100ms。日志只记能力 id 与计数，不记用户输入。</p>
+<div class="table-wrap"><table class="table table--spec"><thead><tr><th>指标</th><th>目标</th><th>怎么算</th></tr></thead><tbody><tr><td>域路由准确率</td><td>≥95%</td><td>预测域集合与期望的 IoU</td></tr><tr><td>整域覆盖率</td><td>≥99.5%</td><td>期望能力落在所选域能力全集里的比例</td></tr><tr><td>dispatch 准确率</td><td>≥92%</td><td>dispatch 选中的能力与期望一致</td></tr><tr><td>非法计划率</td><td>≤0.5%</td><td>计划里出现 <code>model_selectable</code> 以外能力的 run 占比</td></tr><tr><td>路由耗时</td><td>p95 ≤80ms，规则路径 ≤5ms</td><td>从收到请求到返回 <code>RouterDecision</code></td></tr><tr><td>注入 token</td><td>p95 ≤2,700</td><td>所选域全部能力描述，按 100–150 token 一条估</td></tr></tbody></table></div>
+<p>规模扫描换一个方向：病例不变，把某个域包的能力数从 4 加到 8、12、20、30（用合成的能力元数据），看注入 token、域内准确率与 TTFT（Time To First Token，首 token 延迟）。到了 20 条，注入 token 破 3,000、TTFT 可见变差，就是第 9 节的门槛。</p>
+<p>在线看两个日志：<code>agent.capability_routed</code> 带 <code>domain_ids</code>、<code>candidate_count</code>、<code>strategy</code>（rule / classifier / union / expand）、<code>injected_tokens_est</code>、<code>latency_ms</code>；<code>agent.plan.validation_failed</code> 看非法能力生成率。告警线：clarify 率突增、注入 token p95 超过 2,700、路由 p95 超过 100ms。日志只记能力 id 与计数，不记用户输入。</p>
 </section>
 <section class="sec" id="s12"><h2><span class="sec-num">12</span>12. 失败模式</h2>
-<div class="table-wrap"><table class="table table--failure"><thead><tr><th>现象</th><th>根因</th><th>修法</th></tr></thead><tbody><tr><td>新能力上了白名单，却永远选不到</td><td>只改了白名单，注册表与域包里没加</td><td>三处同改：注册表、域包、白名单</td></tr><tr><td>该用的能力没被召回</td><td>缺 <code>trigger_examples</code>、阈值过高、跨域漏选</td><td>补例句与 tags；提高 top_k；跨域走并集</td></tr><tr><td>召回失败后有人把全量目录塞回去</td><td>"兜底"写成了全量注入</td><td>只允许 clarify、默认域包 top-K、扩域一次</td></tr><tr><td>"退款"被路由到 <code>c.order</code></td><td>域规则和例句没分开写</td><td>在 <code>c.after_sale</code> 例句里补"退款到哪了"；规则优先</td></tr><tr><td>一个能力在两个域重复注入</td><td>没去重，两个域包都写了</td><td>canonical 去重，取最高分，记主域</td></tr><tr><td>租户没订阅的能力被召回出来</td><td>L0 没过滤，L2 才想起来权重</td><td>先过滤再召回，不许把未授权能力描述注入 prompt</td></tr><tr><td>召回 12 条里一半不相关</td><td><code>min_score</code> 太低</td><td>阈值调到评测校准点，少召回优于多召回</td></tr><tr><td>top-12 被保底占满</td><td><code>must_include</code> 没有上限</td><td>保底最多 2 个名额</td></tr><tr><td>元数据与代码不一致</td><td>改了代码没改注册表，或者反过来</td><td>启动时三方校验，失败标 <code>excluded</code> 并告警</td></tr><tr><td>例句里出现真实用户对话</td><td>复制了几条真实会话</td><td>例句只收构造过的；不写用户数据</td></tr><tr><td><code>fallback_flow</code> 在 prompt 里被模型选了</td><td>把内部流程当成了候选</td><td>三个集合分开；<code>PlanValidator</code> 只认 <code>model_selectable</code></td></tr><tr><td>路由延迟超了预算</td><td>L1 每次都被调用</td><td>规则命中短路；域只有一个时跳过 L1</td></tr></tbody></table></div>
+<div class="table-wrap"><table class="table table--failure"><thead><tr><th>现象</th><th>根因</th><th>修法</th></tr></thead><tbody><tr><td>新能力上了白名单，却永远选不到</td><td>注册表与域包没加</td><td>三处同改：注册表、域包、白名单</td></tr><tr><td>"退款"被路由到 <code>c.order</code></td><td>域规则和例句没分开写</td><td>在 <code>c.after_sale</code> 的 <code>trigger_examples</code> 补"退款到哪了"；规则优先</td></tr><tr><td>一个能力在两个域重复注入</td><td>没按 <code>capability_id</code> 去重</td><td>dedupe，取一份</td></tr><tr><td>租户没订的能力被注入</td><td>L0 过滤漏了 domain 维度</td><td>先过滤再注入；未授权能力描述不进 prompt</td></tr><tr><td>域内能力涨到 30 条，上下文超了</td><td>没有整域注入的上限</td><td><code>WHOLE_DOMAIN_LIMIT=20</code> 告警，触发第 9 节排序</td></tr><tr><td>元数据与代码不一致</td><td>改了代码没改注册表，或者反过来</td><td>启动时三方校验，失败标 <code>excluded</code> 并告警</td></tr><tr><td>例句里出现真实用户对话</td><td>复制了几条真实会话</td><td>例句只收构造过的；不写用户数据</td></tr><tr><td><code>fallback_flow</code> 在 prompt 里被模型选了</td><td>把内部流程当成了候选</td><td>三个集合分开；<code>PlanValidator</code> 只认 <code>model_selectable</code></td></tr><tr><td>路由延迟超了预算</td><td>L1 每次都被调用</td><td>规则命中短路；域只有一个时跳过 L1</td></tr><tr><td>跨域并集把 18 个域都选了</td><td><code>max_domains</code> 没有硬上限</td><td>硬上限 2</td></tr><tr><td>以为"选进这个域就能用全部能力"</td><td>把域当成了权限边界</td><td>权限看 M6 的四层闸与 <code>requires_write</code>，域只管可见性</td></tr><tr><td>代码里留着 <code>top_k=12</code> 却从不触发</td><td>120 规模没有截断场景</td><td>删掉那条路径，只留 <code>WHOLE_DOMAIN_LIMIT</code> 分支</td></tr></tbody></table></div>
 </section>
 <section class="sec" id="s13"><h2><span class="sec-num">13</span>13. 否决与推翻条件</h2>
-<p>否掉的做法：全量目录注入（120 个就吃 1.2–1.8 万 token，500 个直接爆掉）；一开始就上向量库与持久化索引（120 个能力，进程内快照够用，等 500 再上）；一开始就上域协调 Agent（120 个还用不到第二层）；让 L1 直接选能力（120 条里错选率高，先选域把池子缩到 7 个再选）；让召回失败降级成全量目录（把刚省下的 token 还回去）；把召回结果当权限（召回错了顶多被拒，不能变成安全边界）；每请求查一次注册表（run 开始冻结快照，请求路径只读内存）。</p>
+<p>否掉的做法：全量目录注入（1.2–1.8 万 token）；在 120 规模做 BM25 加向量的域内排序（4–18 个候选里排序，省下的 token 抵不过一个 embedding 服务）；一开始就上向量库与持久化索引（同上）；一开始就上域协调 Agent（120 个还用不到第二层）；让 L1 直接选能力（120 条里错选率高，先选域把池子缩到 7 个）；选错域后退回全量 120 条（把省下的 token 还回去）；把域当权限边界；每请求查一次注册表（run 开始冻结快照，请求路径只读内存）。</p>
 <p>推翻条件：</p>
-<ol><li>能力超过 500，或单域超过 50 条，再评审 Domain Coordinator，受控两级委派。</li><li>Recall@12 跌破 95% 且加阈值不起作用，先扩 top_k 到 20，再考虑第二级。</li><li>域数超过 40，L1 的提示词装不下，改成分层域组先选组再选域。</li><li>路由 p95 超过 100ms，L1 改成纯规则，或者对 query 哈希做短缓存。</li><li>注册表在 500–1000 条之后，把 <code>app:capability_registry</code> 搬到 <code>pgvector</code>，运行时 API 的只读快照形状不变。</li></ol>
+<ol><li>单域 active 能力 &gt; 20（整域注入 &gt; 3,000 token）或跨域并集 &gt; 25 → 域内排序：先 BM25，Recall@12 不够再加向量。</li><li>能力 &gt; 500 或单域 &gt; 50 → 评审 Domain Coordinator，受控两级委派。</li><li>域数 &gt; 40 → 分层域组，先选组再选域。</li><li>路由 p95 &gt; 100ms → L1 改成纯规则，或者对 query 哈希做短缓存。</li><li>注册表 &gt; 500–1,000 条 → <code>app:capability_registry</code> 搬到 <code>pgvector</code>，只读快照的 API 形状不变。</li></ol>
 </section>
 <section class="sec" id="s14"><h2><span class="sec-num">14</span>14. 验收</h2>
-<ol><li>说出 CapabilityMeta 的四个字段组，各给谁看；<code>trigger_examples</code> 与 <code>description</code> 有什么差别。</li><li>说出 <code>model_selectable</code>、<code>internal_flow_ids</code>、全量白名单三个集合的区别，各举一个用错它会产生什么后果。</li><li>给定一句"我的退款到哪了"，写出 L0 到 L2 的每一步过滤，并说出它命中的能力 id。</li><li>说出召回失败的四条路，哪一条被否掉了、为什么。</li><li>说出评测集的一个字段、一个指标目标和一个告警线。</li></ol>
+<ol><li>说出 CapabilityMeta 的五个字段组，各给谁看；<code>trigger_examples</code> 与 <code>description</code> 有什么差别。</li><li>说出 <code>model_selectable</code>、<code>internal_flow_ids</code>、全量白名单三个集合的区别，各举一个用错它会产生什么后果。</li><li>给定"我的退款到哪了"，写出 L0、L1、整域注入每一步看到的集合多大；并说清为什么这里不需要 top_k。</li><li>说出域内排序的三个触发条件，以及为什么 120 个能力的规模下不启用它。</li><li>说出评测集的一个字段、一个指标目标和一个告警线。</li></ol>
 </section>
 <section class="sec" id="s15"><h2><span class="sec-num">15</span>15. 复盘卡</h2>
-<figure class="code code--ascii"><button class="copy" type="button">复制</button><pre><code>我原来以为能力越多就要加一层 Supervisor。实际先把 120 个能力放进 18 个域包、
-再召回 top-12 就够了，主 Agent 仍是唯一编排者。
-我原来以为召回是给模型&quot;多给点选项&quot;。实际它是在缩：缩到 12 条，
-越权与幻觉还要靠 PlanValidator 与 ToolGateway 二次拦。</code></pre></figure>
+<figure class="code code--ascii"><button class="copy" type="button">复制</button><pre><code>我原来以为 120 个能力总要有一层召回。其实 L1 选完域只剩 4–9 个，
+整域注入就是最优解；top_k=12 在单域里等于全选。
+我原来以为 top_k 是省钱的那一刀。实际省钱的是选域：120→7，
+再从 7 个里挑 12 个省不下什么，换来的是一套向量检索。</code></pre></figure>
 </section>
 <section class="sec" id="s16"><h2><span class="sec-num">16</span>16. 延伸</h2>
-<ul><li><strong>M4 控制面</strong>：<a href="M4-control-plane-config-release.md">M4</a> 讲 <code>app:capability_registry</code> 与 <code>app:domain_packs</code> 这份快照怎么发布与冻结。</li><li><strong>M6 能力权限</strong>：召回之前还有四层闸。</li><li><strong>M11 主 Agent 三路分流</strong>：dispatch 拿到 12 条候选之后怎么选。</li><li><strong>M12 Plan IR</strong>：<code>PlanValidator</code> 怎么用 <code>model_selectable</code> 校验。</li><li><strong>M14 ToolGateway</strong>：L3 工具召回之后的授权与限流。</li><li><strong>M19 从 120 到 500+</strong>：什么时候引入域协调器。</li><li><strong>第 20 章 上下文</strong>：<a href="../part-06-harness/20-context-assembly.md">20</a> 讲上下文预算怎么切。</li></ul>
-<p>一句话收口：目录可以涨到 500，模型每一眼看到的仍然是 12 条候选、8 个工具、8 步计划——这三道闸不会随规模放宽。</p>
+<ul><li><strong>M4 控制面</strong>：<a href="M4-control-plane-config-release.md">M4</a> 讲 <code>app:capability_registry</code> 与 <code>app:domain_packs</code> 这份快照怎么发布与冻结。</li><li><strong>M6 能力权限</strong>：选域之前还有四层闸。</li><li><strong>M11 主 Agent 三路分流</strong>：dispatch 拿到 4–18 条之后怎么选。</li><li><strong>M12 Plan IR</strong>：<code>PlanValidator</code> 怎么用 <code>model_selectable</code> 校验。</li><li><strong>M14 ToolGateway</strong>：工具白名单之后的授权与限流。</li><li><strong>M19 从 120 到 500+</strong>：什么时候引入域内排序与域协调器。</li><li><strong>第 20 章 上下文</strong>：<a href="../part-06-harness/20-context-assembly.md">20</a> 讲上下文预算怎么切。</li></ul>
+<p>一句话收口：这一层只有一刀——选域。域没选错，域里的能力就全是你的；选错了，加一个 top_k 也救不回来。</p>
 </section></article>
     <nav class="pager"><a class="nav-prev" href="M4-control-plane-config-release.html"><span>上一章</span><b>M4 · 控制面：配置单元与发布</b></a><a class="nav-next" href="S1-two-truths.html"><span>下一章</span><b>S1 · 两个实现：真源放在相反的位置</b></a></nav>
     <footer class="foot">Agent Platform at Scale · 亿级 Agent 平台工程 · 教学构造</footer>
