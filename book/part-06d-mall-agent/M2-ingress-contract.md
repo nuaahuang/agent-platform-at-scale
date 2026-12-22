@@ -273,15 +273,16 @@ HTTP 错误和流内错误是同一个 `ErrorEvent` 结构：HTTP 层用它当 4
 | 段 | 预算 | 卡在哪 |
 |---|---|---|
 | 接入 + 验签 | ≤20ms | 同机房，验签是本地计算 |
-| 前置护栏 | ≤400ms P95 | 规则 ≤100ms；guard 模型超时 300ms，超时退规则 |
-| 路由 + 模型首字 | ≤380ms | 分流调用出首字 |
+| 前置护栏 | ≤200ms P95 | 规则 ≤50ms；guard 模型超时 150ms，超时退规则 |
+| L1 域路由 | ≤200ms | `agent:route_classifier` 读 18 域目录（约 1.2–1.6k token），输出 ≤40 token |
+| 主 Agent 首字 | ≤380ms | 分流调用出首字 |
 | 合计 | ≤800ms | 端到端实测的 TTFT p95 |
 
-这是上界的切分，不是 p95 相加——第 1 章算过，分段 p95 相加会把端到端算大。每段给自己设的是上界，端到端以实测为准。
+这是上界的切分，不是 p95 相加——第 1 章算过，分段 p95 相加会把端到端算大。每段给自己设的是上界，端到端以实测为准。L1 域路由是 LLM 判定，要 200ms；这笔钱从护栏里匀，护栏 400ms 降到 200ms（规则 100ms→50ms，guard 超时 300ms→150ms）。护栏低下来的召回由 `guard_degraded=true` 标出来，退的是规则，请求不丢。
 
-这三个数是上界，不是预算的加法。实测时按段打点：`http.request.received` 到 `guard.completed` 的差值得护栏耗时，`guard.completed` 到 `llm.first_token` 得路由加首字。打点缺一段，预算就没法对账。
+这三个数是上界，不是预算的加法。实测时按段打点：`http.request.received` 到 `guard.completed` 的差值得护栏耗时，`guard.completed` 到 `route.completed` 得 L1 路由耗时，`route.completed` 到 `llm.first_token` 得主 Agent 首字。打点缺一段，预算就没法对账。
 
-前置护栏是这条链上最大的一笔开销：400ms，正好一半。所以 guard 用超时 300ms 的本地小模型，超时退回确定性规则，结果标 `guard_degraded=true`，不阻塞首字。被护栏拦下的请求走 `run.started → run.failed`，`error.code` 是 `SAFETY_RED_FLAG` 或 `SAFETY_REFUSAL`，`retryable=false`，文案固定。
+前置护栏 200ms，和 L1 路由一样大，各占四分之一。guard 用超时 150ms 的本地小模型，超时退回确定性规则，结果标 `guard_degraded=true`，不阻塞首字。被护栏拦下的请求走 `run.started → run.failed`，`error.code` 是 `SAFETY_RED_FLAG` 或 `SAFETY_REFUSAL`，`retryable=false`，文案固定。
 
 还有一条兜底：分流那次调用的首字窗口是 800ms（`FIRST_TOKEN_ACK_TIMEOUT_MS`）。到点还没出字，运行时先发一条 `message.delta` 的快速应答，不让用户对着空气等。
 

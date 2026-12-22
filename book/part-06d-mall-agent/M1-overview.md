@@ -115,9 +115,9 @@ flowchart TB
 买家在 App 里问「我的退款到哪了」。这句话依次经过七个节点：
 
 1. **接入**。BFF 验签、脱敏后 `POST /v1/runs`，带 `Idempotency-Key`。返回 `run_id`，随后是一条 SSE（Server-Sent Events，服务器推送事件）流。
-2. **前置护栏**。确定性规则的 P95 ≤100ms，guard 模型超时 300ms，前置整体 P95 ≤400ms。被拦下就 `run.failed`，带上命中规则。
+2. **前置护栏**。确定性规则的 P95 ≤50ms，guard 模型超时 150ms，前置整体 P95 ≤200ms。被拦下就 `run.failed`，带上命中规则。
 3. **RunManager**。`create_run` 写 `status=queued`，冻结 `config_refs`；`claim_run` 领租约，fencing token 加一。此后这个 run 只归这个 worker。客户端断开不取消 run。
-4. **主 Agent 分流**。`direct_answer` 直接流式回答；`fast_path` 是单步子 Agent；`complex_path` 先出 Plan 再循环。分流那一次调用的超时是 800ms，超时先发一个 ACK 兜底首字。
+4. **L1 域路由，然后主 Agent 分流**。`agent:route_classifier` 读 18 个域的目录（域名、一句话、120 个能力名），选 1–2 个域，预算 200ms；选完整域注入 4–18 条能力。接着 `direct_answer` 直接流式回答；`fast_path` 是单步子 Agent；`complex_path` 先出 Plan 再循环。分流那一次调用的超时是 800ms，超时先发一个 ACK 兜底首字。
 5. **执行**。complex_path 的每一步是一个 PlanItem：读项可并行（同批 ≤4），写项同批最多 1 个。子 Agent 走统一的 `SubAgentRequest → SubAgentResult`。
 6. **ToolGateway**。每次调用校验授权、限流、幂等键。`MUTATION_CRITICAL` 的写只 `prepare_write`，写一条 `confirmation.required`，run 置为 `waiting_confirmation`，等 `/resume` 才 commit。
 7. **收尾**。汇总后 `run.completed`；终态钩子往 `memory_job` 入队，Worker 异步做事实抽取与会话摘要。下一轮只读已提交的快照。
@@ -157,7 +157,7 @@ flowchart TB
 | 层 | 输入 | 输出 | 谁做 |
 |---|---|---|---|
 | L0 入口预路由 | 主体、入口、附件、租户 | 主 Agent 配置 + 可用域包 | 确定性规则 |
-| L1 域路由 | 用户输入 | 18 个域里选 1–2 个 | 规则 + 轻量分类 |
+| L1 域路由 | 用户输入 + 18 域目录（120 个能力名） | 18 个域里选 1–2 个 | LLM（`agent:route_classifier`），200ms |
 | 整域注入 | 所选域的 `capabilities` | 可见能力 = 所选域全集，4–18 条 | 确定性，不排序 |
 | 工具注入 | 子 Agent 的 `tools` 白名单 | 可见工具 ≤8–12 | 白名单直接投影 |
 

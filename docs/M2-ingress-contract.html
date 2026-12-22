@@ -331,10 +331,10 @@ data: {&quot;step_id&quot;:&quot;st_4&quot;,&quot;tool_name&quot;:&quot;after_sa
 </section>
 <section class="sec" id="s7"><h2><span class="sec-num">07</span>7. 延迟预算：800ms 怎么分</h2>
 <p>全书的三条 SLO 是 TTFT（Time To First Token，首 token 延迟）p95 ≤800ms、TPOT p95 ≤50ms、端到端 p95 ≤9s。接入这一段只在 TTFT 的 800ms 里占：</p>
-<div class="table-wrap"><table class="table"><thead><tr><th>段</th><th>预算</th><th>卡在哪</th></tr></thead><tbody><tr><td>接入 + 验签</td><td>≤20ms</td><td>同机房，验签是本地计算</td></tr><tr><td>前置护栏</td><td>≤400ms P95</td><td>规则 ≤100ms；guard 模型超时 300ms，超时退规则</td></tr><tr><td>路由 + 模型首字</td><td>≤380ms</td><td>分流调用出首字</td></tr><tr><td>合计</td><td>≤800ms</td><td>端到端实测的 TTFT p95</td></tr></tbody></table></div>
-<p>这是上界的切分，不是 p95 相加——第 1 章算过，分段 p95 相加会把端到端算大。每段给自己设的是上界，端到端以实测为准。</p>
-<p>这三个数是上界，不是预算的加法。实测时按段打点：<code>http.request.received</code> 到 <code>guard.completed</code> 的差值得护栏耗时，<code>guard.completed</code> 到 <code>llm.first_token</code> 得路由加首字。打点缺一段，预算就没法对账。</p>
-<p>前置护栏是这条链上最大的一笔开销：400ms，正好一半。所以 guard 用超时 300ms 的本地小模型，超时退回确定性规则，结果标 <code>guard_degraded=true</code>，不阻塞首字。被护栏拦下的请求走 <code>run.started → run.failed</code>，<code>error.code</code> 是 <code>SAFETY_RED_FLAG</code> 或 <code>SAFETY_REFUSAL</code>，<code>retryable=false</code>，文案固定。</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>段</th><th>预算</th><th>卡在哪</th></tr></thead><tbody><tr><td>接入 + 验签</td><td>≤20ms</td><td>同机房，验签是本地计算</td></tr><tr><td>前置护栏</td><td>≤200ms P95</td><td>规则 ≤50ms；guard 模型超时 150ms，超时退规则</td></tr><tr><td>L1 域路由</td><td>≤200ms</td><td><code>agent:route_classifier</code> 读 18 域目录（约 1.2–1.6k token），输出 ≤40 token</td></tr><tr><td>主 Agent 首字</td><td>≤380ms</td><td>分流调用出首字</td></tr><tr><td>合计</td><td>≤800ms</td><td>端到端实测的 TTFT p95</td></tr></tbody></table></div>
+<p>这是上界的切分，不是 p95 相加——第 1 章算过，分段 p95 相加会把端到端算大。每段给自己设的是上界，端到端以实测为准。L1 域路由是 LLM 判定，要 200ms；这笔钱从护栏里匀，护栏 400ms 降到 200ms（规则 100ms→50ms，guard 超时 300ms→150ms）。护栏低下来的召回由 <code>guard_degraded=true</code> 标出来，退的是规则，请求不丢。</p>
+<p>这三个数是上界，不是预算的加法。实测时按段打点：<code>http.request.received</code> 到 <code>guard.completed</code> 的差值得护栏耗时，<code>guard.completed</code> 到 <code>route.completed</code> 得 L1 路由耗时，<code>route.completed</code> 到 <code>llm.first_token</code> 得主 Agent 首字。打点缺一段，预算就没法对账。</p>
+<p>前置护栏 200ms，和 L1 路由一样大，各占四分之一。guard 用超时 150ms 的本地小模型，超时退回确定性规则，结果标 <code>guard_degraded=true</code>，不阻塞首字。被护栏拦下的请求走 <code>run.started → run.failed</code>，<code>error.code</code> 是 <code>SAFETY_RED_FLAG</code> 或 <code>SAFETY_REFUSAL</code>，<code>retryable=false</code>，文案固定。</p>
 <p>还有一条兜底：分流那次调用的首字窗口是 800ms（<code>FIRST_TOKEN_ACK_TIMEOUT_MS</code>）。到点还没出字，运行时先发一条 <code>message.delta</code> 的快速应答，不让用户对着空气等。</p>
 <p>要压预算，先知道钱花在哪：把 TTFT 目标从 800ms 放到 2s，2512 张卡这张账就要重算（第 13 章）。这个方案沿用 800ms。</p>
 </section>
