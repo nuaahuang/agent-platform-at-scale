@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>域包与能力目录：120 个能力怎么找到 12 个 · Agent Platform at Scale</title>
+<style>
+:root{
+  --paper:#fbf9f4; --paper-2:#f4f1e9; --ink:#1a1a1a; --ink-soft:#4a4a48;
+  --muted:#7a766d; --rule:#e3ded1; --navy:#16324f; --accent:#b23a24;
+  --teal:#14665f; --amber:#9a5b13;
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif;
+  --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --num:"Charter","Iowan Old Style",Georgia,serif;
+  --mono:"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  --maxw:41rem;
+}
+[data-theme="dark"]{
+  --paper:#14140f; --paper-2:#1c1c16; --ink:#f0ece1; --ink-soft:#c9c4b6;
+  --muted:#928d7e; --rule:#2f2e26; --navy:#a8c6e0; --accent:#e0705a;
+  --teal:#7fc9bf; --amber:#d8a45c;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--serif);
+  font-size:17.5px;line-height:1.95;-webkit-font-smoothing:antialiased;
+  text-align:justify;text-justify:inter-ideograph}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+a:hover{border-bottom-color:var(--accent)}
+em{font-style:italic;color:var(--ink-soft)}
+
+/* 顶栏 */
+.progress{position:fixed;top:0;left:0;right:0;height:2px;z-index:60;background:transparent}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .1s linear}
+.topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:18px;
+  padding:14px 34px;background:color-mix(in srgb,var(--paper) 88%,transparent);
+  backdrop-filter:blur(12px);border-bottom:1px solid var(--rule)}
+.brand{font-family:var(--sans);font-weight:650;font-size:14px;letter-spacing:.02em;
+  color:var(--ink);border:0}
+.brand span{color:var(--muted);font-weight:400;margin-left:5px}
+.crumb{font-family:var(--sans);font-size:12.5px;color:var(--muted);letter-spacing:.04em}
+.theme{margin-left:auto;border:1px solid var(--rule);background:transparent;color:var(--ink);
+  width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:13px;line-height:1}
+.theme:hover{border-color:var(--accent);color:var(--accent)}
+
+/* 骨架 */
+.shell{display:grid;grid-template-columns:220px minmax(0,1fr);gap:0;max-width:1120px;margin:0 auto}
+.rail{border-right:1px solid var(--rule)}
+.rail-inner{position:sticky;top:60px;padding:42px 20px 60px 34px}
+.rail-label{font-family:var(--sans);font-size:10.5px;letter-spacing:.18em;color:var(--muted);
+  text-transform:uppercase;margin-bottom:14px}
+.toc{display:flex;flex-direction:column;gap:2px}
+.toc a{display:flex;gap:9px;font-family:var(--sans);font-size:12.5px;line-height:1.5;
+  color:var(--muted);padding:5px 8px 5px 0;border:0;border-left:2px solid transparent;
+  padding-left:10px;text-align:left;transition:color .15s,border-color .15s}
+.toc a span{font-family:var(--num);font-size:11px;color:color-mix(in srgb,var(--muted) 70%,transparent);
+  padding-top:1px}
+.toc a:hover{color:var(--ink)}
+.toc a.active{color:var(--accent);border-left-color:var(--accent)}
+.toc a.active span{color:var(--accent)}
+.rail-foot{margin-top:26px;font-family:var(--sans);font-size:11px;color:var(--muted);
+  border-top:1px solid var(--rule);padding-top:12px}
+
+/* 正文 */
+.content{padding:0 44px 80px 56px;min-width:0}
+.prose{max-width:var(--maxw)}
+.prose--wide{max-width:54rem}
+.prose--wide table{font-size:13.5px}
+.prose--wide thead th{font-size:12px;white-space:normal}
+.ch-head{position:relative;padding:52px 0 0;margin-bottom:34px}
+.ch-ghost{position:absolute;top:-6px;left:-14px;font-family:var(--num);font-size:190px;
+  line-height:1;color:color-mix(in srgb,var(--accent) 9%,transparent);z-index:0;
+  letter-spacing:-.04em;pointer-events:none;user-select:none}
+.ch-kicker{position:relative;font-family:var(--sans);font-size:11.5px;letter-spacing:.2em;
+  color:var(--accent);text-transform:uppercase;margin-bottom:12px}
+.ch-head h1{position:relative;font-family:var(--sans);font-size:37px;line-height:1.28;
+  font-weight:640;letter-spacing:-.015em;margin:0;color:var(--ink)}
+.ch-rule{height:1px;background:var(--ink);opacity:.85;margin-top:26px;width:64px}
+
+.sec{margin-top:52px}
+.sec h2{position:relative;font-family:var(--sans);font-size:24px;line-height:1.4;font-weight:620;
+  letter-spacing:-.01em;margin:0 0 20px;padding-top:18px;border-top:1px solid var(--rule);
+  display:flex;align-items:baseline;gap:12px}
+.sec-num{font-family:var(--num);font-size:13px;color:var(--accent);letter-spacing:.06em;
+  border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:999px;
+  padding:1px 7px;flex:none;position:relative;top:-2px}
+h3{font-family:var(--sans);font-size:19px;font-weight:620;margin:34px 0 10px;color:var(--navy);
+  letter-spacing:-.005em}
+h4{font-family:var(--sans);font-size:16px;font-weight:600;margin:24px 0 8px;color:var(--ink-soft)}
+p{margin:0 0 1.05em}
+.prose > p:first-of-type::first-letter{font-size:2.6em;float:left;line-height:.92;
+  padding:6px 8px 0 0;color:var(--accent);font-family:var(--serif)}
+strong{font-weight:700;color:var(--ink);
+  background:linear-gradient(transparent 60%,color-mix(in srgb,var(--accent) 15%,transparent) 60%)}
+[data-theme="dark"] strong{background:linear-gradient(transparent 60%,color-mix(in srgb,var(--accent) 22%,transparent) 60%)}
+
+ul,ol{margin:0 0 1.1em;padding-left:1.35em}
+li{margin:.32em 0}
+li::marker{color:var(--accent)}
+
+/* 表格 */
+.table-wrap{margin:26px 0;overflow-x:auto;border:1px solid var(--rule);border-radius:3px;
+  background:color-mix(in srgb,var(--paper-2) 55%,var(--paper))}
+table{width:100%;border-collapse:collapse;font-family:var(--sans);font-size:14.5px;line-height:1.62}
+thead th{position:sticky;top:0;background:var(--paper-2);text-align:left;font-weight:600;
+  font-size:12.5px;letter-spacing:.04em;color:var(--ink-soft);padding:11px 14px;
+  border-bottom:1px solid var(--rule);white-space:nowrap}
+tbody td{padding:10px 14px;border-bottom:1px solid color-mix(in srgb,var(--rule) 65%,transparent);
+  vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:color-mix(in srgb,var(--paper-2) 35%,transparent)}
+tbody tr:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+tbody td:first-child{font-weight:600;color:var(--ink)}
+.table--failure thead th{color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--paper-2))}
+.table--spec thead th{color:var(--teal);background:color-mix(in srgb,var(--teal) 7%,var(--paper-2))}
+
+/* 代码 */
+.diagram{margin:34px 0;padding:26px 20px;background:#fbfaf6;border:1px solid var(--line,#e4dfd2);border-radius:4px;overflow-x:auto}
+.diagram .mermaid{display:flex;justify-content:center;font-size:14px}
+.diagram svg{max-width:100%;height:auto}
+.diagram figcaption{margin-top:12px;text-align:center;font-size:13px;color:#7a7466}
+.code{position:relative;margin:26px 0;border-radius:4px;overflow:hidden;
+  background:#17181c;border:1px solid #0d0e11}
+.code pre{margin:0;padding:20px 22px;overflow-x:auto}
+.code code{font-family:var(--mono);font-size:13px;line-height:1.75;color:#e8e3d7;
+  background:none;padding:0;white-space:pre}
+.code--ascii code{font-size:12.5px;line-height:1.6;color:#d8d2c4}
+.code-lang{position:absolute;top:9px;right:52px;font-family:var(--mono);font-size:10.5px;
+  letter-spacing:.1em;color:#7d7768;text-transform:uppercase}
+.copy{position:absolute;top:6px;right:8px;font-family:var(--sans);font-size:10.5px;
+  color:#8b8577;background:transparent;border:1px solid #33333a;border-radius:3px;
+  padding:3px 7px;cursor:pointer;opacity:0;transition:opacity .15s}
+.code:hover .copy{opacity:1}
+.copy:hover{color:#e8e3d7;border-color:#55555f}
+code{font-family:var(--mono);font-size:.87em;background:color-mix(in srgb,var(--ink) 7%,transparent);
+  padding:.12em .38em;border-radius:3px}
+
+/* 引用与组件 */
+blockquote{margin:24px 0;padding:4px 0 4px 18px;border-left:2px solid var(--rule);color:var(--ink-soft)}
+blockquote p{margin:.4em 0}
+.intro-card{margin:30px 0 34px;padding:22px 24px;background:color-mix(in srgb,var(--navy) 4%,var(--paper));
+  border:1px solid color-mix(in srgb,var(--navy) 18%,var(--rule));border-radius:3px}
+.intro-label{font-family:var(--sans);font-size:10.5px;letter-spacing:.22em;color:var(--navy);
+  text-transform:uppercase;margin-bottom:8px}
+.intro-title{font-family:var(--sans);font-size:14px;color:var(--ink);margin-bottom:10px}
+.intro-list{margin:0;padding-left:1.2em;font-size:16px;line-height:1.8}
+.intro-list li::marker{color:var(--navy)}
+
+.callout{position:relative;margin:26px 0;padding:18px 22px 18px 22px;border-radius:3px;
+  font-size:16.5px;line-height:1.8;border:1px solid}
+.callout-tag{position:absolute;top:-9px;left:14px;font-family:var(--sans);font-size:10.5px;
+  letter-spacing:.14em;padding:1px 8px;background:var(--paper);border-radius:2px}
+.callout--conclusion{border-color:color-mix(in srgb,var(--navy) 30%,transparent);
+  background:color-mix(in srgb,var(--navy) 5%,transparent)}
+.callout--conclusion .callout-tag{color:var(--navy);border:1px solid color-mix(in srgb,var(--navy) 30%,transparent)}
+.callout--warn{border-color:color-mix(in srgb,var(--amber) 35%,transparent);
+  background:color-mix(in srgb,var(--amber) 6%,transparent)}
+.callout--warn .callout-tag{color:var(--amber);border:1px solid color-mix(in srgb,var(--amber) 35%,transparent)}
+.callout--check{border-color:color-mix(in srgb,var(--teal) 32%,transparent);
+  background:color-mix(in srgb,var(--teal) 5%,transparent)}
+.callout--check .callout-tag{color:var(--teal);border:1px solid color-mix(in srgb,var(--teal) 32%,transparent)}
+
+.orn{height:1px;width:38px;background:var(--rule);margin:40px 0;position:relative}
+.orn::after{content:"";position:absolute;left:50%;top:-2px;width:5px;height:5px;
+  background:var(--accent);transform:translateX(-50%) rotate(45deg)}
+
+.closing{font-family:var(--sans);font-size:19px;line-height:1.75;color:var(--ink);
+  border-left:3px solid var(--accent);padding-left:18px;margin:22px 0}
+
+/* 翻页与页脚 */
+.pager{display:flex;gap:16px;margin:64px 0 0;max-width:var(--maxw)}
+.pager a,.pager i{flex:1;display:flex;flex-direction:column;gap:5px;padding:16px 18px;
+  border:1px solid var(--rule);border-radius:3px;border-bottom-width:1px}
+.pager a:hover{border-color:var(--accent)}
+.pager span{font-family:var(--sans);font-size:10.5px;letter-spacing:.16em;color:var(--muted)}
+.pager b{font-family:var(--sans);font-size:13.5px;font-weight:600;color:var(--ink)}
+.nav-next{text-align:right}
+.foot{max-width:var(--maxw);margin:52px 0 0;padding-top:18px;border-top:1px solid var(--rule);
+  font-family:var(--sans);font-size:11.5px;color:var(--muted);letter-spacing:.04em}
+
+/* 首页 */
+.home-main{max-width:980px;margin:0 auto;padding:64px 34px 90px}
+.home-kicker{font-family:var(--sans);font-size:11px;letter-spacing:.22em;color:var(--accent);
+  text-transform:uppercase;margin-bottom:18px}
+.home-head h1{font-family:var(--sans);font-size:58px;line-height:1.1;font-weight:660;
+  letter-spacing:-.03em;margin:0 0 20px}
+.home-head h1 .dot{color:var(--accent)}
+.home-sub{font-size:17px;color:var(--ink-soft);max-width:34em;margin:0 0 46px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.card{display:flex;gap:16px;align-items:flex-start;padding:20px 20px 18px;border:1px solid var(--rule);
+  border-radius:3px;background:color-mix(in srgb,var(--paper-2) 40%,var(--paper));border-bottom-width:1px}
+.card:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 4%,var(--paper))}
+.card-num{font-family:var(--num);font-size:26px;line-height:1;color:var(--accent);opacity:.75;flex:none}
+.card-part{font-family:var(--sans);font-size:10.5px;letter-spacing:.14em;color:var(--muted);
+  text-transform:uppercase;margin-bottom:6px}
+.card-title{font-family:var(--sans);font-size:15.5px;font-weight:600;line-height:1.45;color:var(--ink)}
+.card-meta{margin-left:auto;font-family:var(--num);font-size:11px;color:var(--muted);flex:none}
+
+/* 响应式 */
+@media(max-width:1000px){
+  .shell{grid-template-columns:1fr}
+  .rail{display:none}
+  .content{padding:0 26px 60px}
+  .ch-ghost{font-size:140px}
+  .home-head h1{font-size:40px}
+}
+@media print{
+  .topbar,.rail,.progress,.pager,.copy{display:none}
+  body{background:#fff;font-size:11.5pt}
+  .content{padding:0}
+  .sec{break-inside:avoid-page}
+}
+</style>
+</head>
+<body>
+<div class="progress"><i id="bar"></i></div>
+<header class="topbar">
+  <a class="brand" href="index.html">Agent Platform<span>at Scale</span></a>
+  <div class="crumb">商城方案 M5</div>
+  <button class="theme" id="theme" aria-label="切换主题">☾</button>
+</header>
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-inner">
+      <div class="rail-label">本章目录</div>
+      <nav class="toc"><a href="#s1"><span>01</span>. 结论：120 个能力，主 Agent 一次只看见 12 个</a><a href="#s2"><span>02</span>. 三层对象，各有各的唯一来源</a><a href="#s3"><span>03</span>. CapabilityMeta：一个能力的十九个字段</a><a href="#s4"><span>04</span>. DomainPack：一个域的清单和阈值</a><a href="#s5"><span>05</span>. 120 个能力怎么摊到 18 个域</a><a href="#s6"><span>06</span>. 四层：L0 硬过滤、L1 选域、L2 召回、L3 召回工具</a><a href="#s7"><span>07</span>. 路由伪代码</a><a href="#s8"><span>08</span>. 三个集合分清楚，否则会出一个很难查的 bug</a><a href="#s9"><span>09</span>. 召回打分与阈值</a><a href="#s10"><span>10</span>. 没召回怎么办：四条路，外加一个回退开关</a><a href="#s11"><span>11</span>. 路由评测：540 条用例，四种规模</a><a href="#s12"><span>12</span>. 失败模式</a><a href="#s13"><span>13</span>. 否决与推翻条件</a><a href="#s14"><span>14</span>. 验收</a><a href="#s15"><span>15</span>. 复盘卡</a><a href="#s16"><span>16</span>. 延伸</a></nav>
+      <div class="rail-foot">商城方案</div>
+    </div>
+  </aside>
+  <main class="content">
+    <article class="prose{{WIDE}}"><header class="ch-head"><div class="ch-ghost">M5</div><div class="ch-kicker">商城方案</div><h1>域包与能力目录：120 个能力怎么找到 12 个</h1><div class="ch-rule"></div></header>
+<blockquote><p>M4 冻结了 35 份配置，可 120 个能力不会一起写进主 Agent 的 prompt。</p><p>这一章讲三件事：一个能力怎么描述，18 个域包怎么分，路由怎么从 120 里选出 12 个。评审时要能对上某个具体能力，说出它在哪个域、靠什么被召回、召回失败又会怎样。</p></blockquote>
+<section class="sec" id="s1"><h2><span class="sec-num">01</span>1. 结论：120 个能力，主 Agent 一次只看见 12 个</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>数</th><th>值</th><th>它回答了什么问题</th></tr></thead><tbody><tr><td>域包</td><td>18</td><td>能力按什么分组</td></tr><tr><td>能力</td><td>120</td><td>一个能力的描述有多长</td></tr><tr><td>主 Agent 可见能力</td><td>≤12</td><td>一次 dispatch/plan 看到多少</td></tr><tr><td>子 Agent 可见工具</td><td>≤8–12</td><td>一个子 Agent 一次能调多少工具</td></tr><tr><td>单 run 计划项</td><td>≤8，常态 3–5</td><td>一次 run 真的会用几个</td></tr></tbody></table></div>
+<p>按每个能力的元数据 100–150 token 算，120 条全量注入就是 1.2–1.8 万 token，占掉上下文预算的一半以上。裁到 top-12 之后是 1,200–1,800 token，差不多差一个数量级；每一轮 dispatch、每一次 replan 都省下这笔钱。</p>
+<p>所以路由从第一章就存在：L0 定入口，L1 选 1–2 个域，L2 在域内召回 top-12，L3 给子 Agent 召回工具。四层里只有 L1 可能调一次小模型，其余都是规则加检索。</p>
+</section>
+<section class="sec" id="s2"><h2><span class="sec-num">02</span>2. 三层对象，各有各的唯一来源</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>事实</th><th>唯一来源</th><th>为什么放这</th></tr></thead><tbody><tr><td>实现存在、入参 schema、kind、风险等级</td><td>代码里的 <code>CODE_CAPABILITIES</code></td><td>保证实现真存在，schema 无法伪造</td></tr><tr><td>描述、触发例句、tags、域、状态、owner、评测集</td><td><code>app:capability_registry</code> 配置单元</td><td>可运营调整，可发布、可回滚</td></tr><tr><td>模型、prompt、工具白名单、限额</td><td><code>agent:&lt;id&gt;</code> 配置单元（M4 的 35 份）</td><td>已有机制，不动</td></tr></tbody></table></div>
+<p>三份东西同名不同责：注册表回答"它是什么、何时用"，域包回答"这个域有哪些、阈值多少"，运行配置回答"跑起来用哪个模型、哪些工具"。改描述只动注册表，改话术只动配置单元，两者互不触发。</p>
+<p>加载时做三方一致性校验，任何一条不过这个能力就置 <code>excluded</code> 并告警：注册表里的 <code>capability_id</code> 得在代码里存在且 kind 对得上；得有对应的已发布配置单元；<code>requires_write=true</code> 的 <code>risk_level</code> 得是 <code>MUTATION_CRITICAL</code>；声明了 <code>attachment_kinds</code> 的得是视觉能力；所属 <code>domain_id</code> 得在域包里；<code>status=active</code> 的得配了 <code>owner</code> 与 <code>eval_set_ref</code>。</p>
+</section>
+<section class="sec" id="s3"><h2><span class="sec-num">03</span>3. CapabilityMeta：一个能力的十九个字段</h2>
+<figure class="code code--lang"><span class="code-lang">json</span><button class="copy" type="button">复制</button><pre><code>{
+  &quot;capability_id&quot;: &quot;c.after_sale.view&quot;,
+  &quot;kind&quot;: &quot;subagent&quot;,
+  &quot;config_unit&quot;: &quot;agent:c.after_sale&quot;,
+  &quot;domain_ids&quot;: [&quot;c.after_sale&quot;],
+  &quot;display_name&quot;: &quot;售后单查询&quot;,
+  &quot;description&quot;: &quot;按售后单号查一个退款或退货的进度：当前状态、最近节点、预计完成时间&quot;,
+  &quot;dispatch_hint&quot;: &quot;问售后进度、退款到哪了、退货物流&quot;,
+  &quot;trigger_examples&quot;: [&quot;我的退款到哪了&quot;, &quot;售后单 AS-77104 什么状态&quot;],
+  &quot;tags&quot;: [&quot;退款&quot;, &quot;售后&quot;, &quot;退货&quot;, &quot;进度&quot;],
+  &quot;entry_types&quot;: [&quot;c_service&quot;],
+  &quot;attachment_kinds&quot;: [],
+  &quot;requires_write&quot;: false,
+  &quot;risk_level&quot;: &quot;READ_ONLY&quot;,
+  &quot;input_schema&quot;: {&quot;type&quot;: &quot;object&quot;, &quot;properties&quot;: {&quot;after_sale_id&quot;: {&quot;type&quot;: &quot;string&quot;}}},
+  &quot;status&quot;: &quot;active&quot;,
+  &quot;version&quot;: &quot;v3&quot;,
+  &quot;owner&quot;: &quot;after-sale-team&quot;,
+  &quot;eval_set_ref&quot;: &quot;eval_routing_c_after_sale_v2&quot;,
+  &quot;priority&quot;: 90
+}</code></pre></figure>
+<p>十九个字段分成五组，各给一个读者：</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>组</th><th>字段</th><th>给谁看</th></tr></thead><tbody><tr><td>身份</td><td><code>capability_id</code>、<code>kind</code></td><td>PlanValidator、加载校验</td></tr><tr><td>模型</td><td><code>display_name</code>、<code>description</code>、<code>dispatch_hint</code>、<code>trigger_examples</code></td><td>主 Agent 的 dispatch 投影</td></tr><tr><td>路由</td><td><code>domain_ids</code>、<code>tags</code>、<code>entry_types</code>、<code>attachment_kinds</code>、<code>priority</code>、<code>status</code></td><td>L0 硬过滤与 L2 打分</td></tr><tr><td>权限</td><td><code>requires_write</code>、<code>risk_level</code>、<code>input_schema</code></td><td>M6 的四层闸、PlanValidator、ToolGateway</td></tr><tr><td>治理</td><td><code>config_unit</code>、<code>version</code>、<code>owner</code>、<code>eval_set_ref</code></td><td>发布、审计、评测</td></tr></tbody></table></div>
+<p><code>description</code> 面向模型，一句话讲"做什么、输入什么、输出什么"；<code>dispatch_hint</code> 是路由用的短句，要互斥、要带用户的说法；<code>trigger_examples</code> 是 3–8 条典型表达，召回与评测两头都用。两个字段别写成一回事——<code>trigger_examples</code> 写得像用户，<code>description</code> 写得像接口。</p>
+<p><code>entry_types</code> 决定这个能力出现在哪个产品面。C 端的 <code>c.after_sale.view</code> 写 <code>["c_service"]</code>，商家端的 <code>b.after_sale.view</code> 写 <code>["b_workbench"]</code>，两条能力、两个域、两份评测集。M3 说过的"同名不同权拆两条能力"，在目录里的落点就是 <code>entry_types</code> 不同。</p>
+</section>
+<section class="sec" id="s4"><h2><span class="sec-num">04</span>4. DomainPack：一个域的清单和阈值</h2>
+<figure class="code code--lang"><span class="code-lang">json</span><button class="copy" type="button">复制</button><pre><code>{
+  &quot;schema_version&quot;: 1,
+  &quot;domain_id&quot;: &quot;c.after_sale&quot;,
+  &quot;display_name&quot;: &quot;退换退款&quot;,
+  &quot;owner&quot;: &quot;after-sale-team&quot;,
+  &quot;status&quot;: &quot;active&quot;,
+  &quot;capabilities&quot;: [
+    {&quot;capability_id&quot;: &quot;c.after_sale.view&quot;, &quot;priority&quot;: 100},
+    {&quot;capability_id&quot;: &quot;c.after_sale.apply&quot;, &quot;priority&quot;: 90},
+    {&quot;capability_id&quot;: &quot;c.after_sale.return_ship&quot;, &quot;priority&quot;: 80},
+    {&quot;capability_id&quot;: &quot;c.after_sale.cancel&quot;, &quot;priority&quot;: 70},
+    {&quot;capability_id&quot;: &quot;c.after_sale.evidence&quot;, &quot;priority&quot;: 60},
+    {&quot;capability_id&quot;: &quot;c.after_sale.exchange&quot;, &quot;priority&quot;: 50}
+  ],
+  &quot;prompt_additions&quot;: {
+    &quot;dispatch&quot;: &quot;本域只处理 C 端买家的售后单；商家审核走 b.after_sale 域。&quot;
+  },
+  &quot;routing&quot;: {&quot;top_k&quot;: 12, &quot;min_score&quot;: 0.2, &quot;max_domains&quot;: 2},
+  &quot;allowed_tenants&quot;: [&quot;*&quot;],
+  &quot;version&quot;: &quot;v2&quot;
+}</code></pre></figure>
+<p>域包管四件事：域内有哪些能力、优先级多少、路由阈值多大、这个域给模型补一句什么。<code>prompt_additions</code> 的合并顺序是全局 system、平台与租户规则、域包规则，后一层不能放宽前一层的红线。<code>allowed_tenants</code> 是灰度用的，先给 <code>t_pilot</code> 看，再放 <code>*</code>。</p>
+<p>一个能力可以挂多个 <code>domain_ids</code>，比如 <code>c.promo.price_protect</code> 同时挂 <code>c.promo</code> 与 <code>c.after_sale</code>。域包只放 <code>capability_id</code> 与优先级，能力本体只在注册表里存一份；同一能力被两个域命中时，取最高分、记主域、只注入一次。</p>
+</section>
+<section class="sec" id="s5"><h2><span class="sec-num">05</span>5. 120 个能力怎么摊到 18 个域</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>域包</th><th>能力数</th><th>子 Agent</th><th>代表能力</th></tr></thead><tbody><tr><td><code>c.pre_sale</code></td><td>8</td><td>1</td><td><code>c.pre_sale.recommend</code>、<code>c.pre_sale.compare</code></td></tr><tr><td><code>c.product</code></td><td>7</td><td>1</td><td><code>c.product.params</code>、<code>c.product.review_summary</code></td></tr><tr><td><code>c.order</code></td><td>8</td><td>2</td><td><code>c.order.view</code>、<code>c.order.address_change</code></td></tr><tr><td><code>c.after_sale</code></td><td>8</td><td>2</td><td><code>c.after_sale.view</code>、<code>c.after_sale.apply</code></td></tr><tr><td><code>c.invoice</code></td><td>4</td><td>1</td><td><code>c.invoice.apply</code>、<code>c.invoice.reissue</code></td></tr><tr><td><code>c.promo</code></td><td>6</td><td>1</td><td><code>c.promo.coupon</code>、<code>c.promo.price_protect</code></td></tr><tr><td><code>c.member</code></td><td>5</td><td>1</td><td><code>c.member.points</code>、<code>c.member.level</code></td></tr><tr><td><code>c.payment</code></td><td>5</td><td>1</td><td><code>c.payment.fail</code>、<code>c.payment.method</code></td></tr><tr><td><code>c.complaint</code></td><td>4</td><td>1</td><td><code>c.complaint.create</code>、<code>c.complaint.progress</code></td></tr><tr><td><code>c.service</code></td><td>5</td><td>1</td><td><code>c.service.appointment</code>、<code>c.service.warranty</code></td></tr><tr><td><code>b.reception</code></td><td>9</td><td>1</td><td><code>b.reception.reply</code>、<code>b.reception.handoff</code></td></tr><tr><td><code>b.order</code></td><td>9</td><td>2</td><td><code>b.order.ship</code>、<code>b.order.batch_ship</code></td></tr><tr><td><code>b.after_sale</code></td><td>9</td><td>2</td><td><code>b.after_sale.approve</code>、<code>b.after_sale.amount</code></td></tr><tr><td><code>b.catalog</code></td><td>8</td><td>2</td><td><code>b.catalog.price_set</code>、<code>b.catalog.stock</code></td></tr><tr><td><code>b.marketing</code></td><td>6</td><td>1</td><td><code>b.marketing.campaign</code>、<code>b.marketing.coupon</code></td></tr><tr><td><code>b.analytics</code></td><td>4</td><td>1</td><td><code>b.analytics.daily</code>、<code>b.analytics.conversion</code></td></tr><tr><td><code>p.policy</code></td><td>9</td><td>1</td><td><code>p.policy.complaint_judge</code>、<code>p.policy.rule_lookup</code></td></tr><tr><td><code>p.risk</code></td><td>6</td><td>2</td><td><code>p.risk.signal</code>、<code>p.risk.case</code></td></tr></tbody></table></div>
+<p>十八行加起来 120，和 M1 的预设一致：C 端 10 域 60 个，商家端 6 域 45 个，平台端 2 域 15 个。一个域平均 6.7 个能力——这个数比 <code>top_k=12</code> 还小，是故意的：单域请求的候选池本来就装不满 12 个，跨两个域才会接近上限。</p>
+<p>域数只有 18，L1 的路由提示词只要放"域 id 加一句话描述"18 行，约 600–900 token。这条提示词是所有域共享的，不进用户的上下文预算——它只在 L1 那一次小模型调用里出现。</p>
+</section>
+<section class="sec" id="s6"><h2><span class="sec-num">06</span>6. 四层：L0 硬过滤、L1 选域、L2 召回、L3 召回工具</h2>
+<figure class="diagram"><pre class="mermaid">flowchart TB
+  Q[&quot;一次请求&lt;br/&gt;输入 · 主体 · 入口 · 附件&quot;] --&gt; L0[&quot;L0 入口预路由 · 确定性&lt;br/&gt;task_type / 租户订阅 / 角色 / 附件 kind&quot;]
+  L0 --&gt;|&quot;命中 fixed_flows[task_type]&quot;| FF[&quot;固定 Flow，不进域路由&quot;]
+  L0 --&gt; L1[&quot;L1 域路由&lt;br/&gt;18 个域选 1–2 个&quot;]
+  L1 --&gt; L2[&quot;L2 能力召回&lt;br/&gt;域内候选 → top-12&quot;]
+  L2 --&gt; CAT[&quot;模型可见目录 · ≤12 条&quot;]
+  CAT --&gt; MA[&quot;主 Agent dispatch / plan&quot;]
+  MA --&gt; L3[&quot;L3 工具召回&lt;br/&gt;子 Agent 的工具 ≤8–12&quot;]
+  L3 --&gt; TG[&quot;ToolGateway&quot;]</pre></figure>
+<div class="table-wrap"><table class="table"><thead><tr><th>层</th><th>输入</th><th>做什么</th><th>输出</th><th>耗时</th><th>调模型吗</th></tr></thead><tbody><tr><td>L0</td><td><code>task_type</code>、<code>entry_type</code>、租户订阅、角色、附件 <code>kind</code></td><td>硬过滤，命中固定流程就短路</td><td>候选域池（≤18）</td><td>&lt;1 毫秒</td><td>否</td></tr><tr><td>L1</td><td>用户输入、附件概要、域清单</td><td>规则优先，退回一次轻量分类</td><td>1–2 个 <code>domain_id</code></td><td>规则 &lt;1 毫秒；模型 60–120 毫秒</td><td>可能 1 次小模型</td></tr><tr><td>L2</td><td>域内候选池、用户输入</td><td>硬过滤、词法、向量融合、保底</td><td>≤12 个候选带分数</td><td>10–30 毫秒</td><td>通常否</td></tr><tr><td>L3</td><td>子 Agent 的 goal 与入参、工具元数据</td><td>同一套召回逻辑</td><td>≤8–12 个工具</td><td>5–15 毫秒</td><td>否</td></tr></tbody></table></div>
+<p>M2 的 800ms 预算里，"路由加模型首字"共 380ms。路由这一段的目标是 p95 ≤80ms，规则命中的路径 ≤5ms；L1 只有在规则没命中时才调一次小模型，它也算在 80ms 里。</p>
+</section>
+<section class="sec" id="s7"><h2><span class="sec-num">07</span>7. 路由伪代码</h2>
+<figure class="code code--lang"><span class="code-lang">python</span><button class="copy" type="button">复制</button><pre><code>async def select_catalog(ctx, run_ctx, registry, packs):
+    # L0：不调模型，先砍掉无权、入口不符、状态不对的
+    if run_ctx.task_type in FIXED_FLOWS:
+        return FixedFlow(FIXED_FLOWS[run_ctx.task_type])
+    pool = [m for m in registry.capabilities
+            if m.status == &quot;active&quot;
+            and ctx.entry_type in m.entry_types
+            and m.domain_ids &amp; ctx.subscribed_domains
+            and authorized(ctx, m)]
+    if not pool:
+        return clarify(&quot;这个需求暂时没有可用的能力&quot;)
+
+    # L1：规则先来；18 个域，规则命中不了才调小模型
+    domains = rule_domains(run_ctx, pool) \
+              or await domain_router(run_ctx.input, pool, k=ctx.max_domains)
+
+    # L2：域内召回，硬过滤 → 打分 → 阈值 → top_k → 保底
+    cand = []
+    for d in domains:
+        pack = packs[d]
+        sub = [m for m in pool if d in m.domain_ids]
+        cand += recall(run_ctx.input, sub, top_k=pack.routing.top_k,
+                       min_score=pack.routing.min_score)
+    cand = must_include(run_ctx, cand) + top_sorted(cand, k=ctx.top_k)[:ctx.top_k]
+    return RouterDecision(domains=domains, candidates=dedupe(cand))</code></pre></figure>
+<p><code>must_include</code> 有三类保底：用户显式说了能力名，附件 <code>kind</code> 唯一对应一个视觉能力，以及安全拒答或转人工的兜底能力。保底的能力先占位，剩下的名额才给分数排序。保底最多占 2 个名额，否则它会把 top-12 填满，等于又回到全量。</p>
+</section>
+<section class="sec" id="s8"><h2><span class="sec-num">08</span>8. 三个集合分清楚，否则会出一个很难查的 bug</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>集合</th><th>内容</th><th>进 Prompt 吗</th><th>模型能在计划里选吗</th></tr></thead><tbody><tr><td><code>model_selectable</code></td><td>本次召回 top-K 加保底</td><td>是</td><td>是，<code>PlanValidator</code> 按它校验</td></tr><tr><td><code>internal_flow_ids</code></td><td><code>forced_flow_id</code>、<code>fallback_flow_id</code>、<code>fixed_flows</code></td><td>否</td><td>否，由入口或降级路径确定性触发</td></tr><tr><td>全量白名单</td><td><code>flow:main_agent.orchestration.subagents</code></td><td>否</td><td>否，只是召回池与权限上限</td></tr></tbody></table></div>
+<p>三者最容易混的是中间那个。<code>fallback_flow</code> 得一直在运行时可解析的投影里（降级要用），又不能写进主 Agent 的 prompt 让它随意选；<code>PlanValidator</code> 用 <code>model_selectable</code> 做二次校验，模型幻觉出的、没被召回的能力会被拒；<code>fast_path</code> 的目标能力不在 <code>model_selectable</code> 里时，升级到 <code>complex_path</code>，不硬走。</p>
+<p>有一点要说透：召回只缩小候选范围，不管安全边界。<code>ToolGateway</code> 的授权、<code>ToolGrant</code> 的读写字、HITL 确认、前置护栏一条都不动。召回错了，能造成的后果是被拒或者走澄清，不会变成越权。</p>
+</section>
+<section class="sec" id="s9"><h2><span class="sec-num">09</span>9. 召回打分与阈值</h2>
+<p>分数是四项的加权和：词法匹配（<code>tags</code> / <code>display_name</code> / <code>dispatch_hint</code> 对 query 的 BM25）、向量相似度（query 对 <code>trigger_examples</code> 的余弦）、结构化加分（附件 <code>kind</code> 精确匹配、<code>task_type</code> 映射、用户点名），以及归一化后的 <code>priority</code>。一项典型配比是 0.45 词法、0.45 向量、0.10 优先级，结构化加分单独加 0.3。</p>
+<p><code>min_score</code> 是 0.2：低于它的不进候选，哪怕候选数还没到 12。宁可召回少于 12 个，也少见一批不相关的能力。数量不够时按 <code>priority</code> 补，仍然不够就接受空位——空位比噪声安全。</p>
+<p>阈值不是拍出来就定的。它靠下面的评测集校准：召回率要过线，误召回率也要压在 30% 以内。改阈值要重新跑一遍评测，改完不能只看召回率，还要看 dispatch 准确率和 token 用量。</p>
+</section>
+<section class="sec" id="s10"><h2><span class="sec-num">10</span>10. 没召回怎么办：四条路，外加一个回退开关</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>情况</th><th>动作</th><th>不做的事</th></tr></thead><tbody><tr><td>候选为空</td><td>走 <code>clarify</code>，或者 <code>direct_answer</code></td><td>不把全量目录兜底塞回 prompt</td></tr><tr><td>召回数 1–2 个、语义模糊</td><td>加一个默认域包的 top-K</td><td>不扩成 3–4 个域</td></tr><tr><td>执行中才发现要另一个域</td><td>带 observations 重调一次路由，最多扩 1 次</td><td>不让子 Agent 自己去找能力</td></tr><tr><td>域路由置信度低于阈值</td><td>取两个域做并集，域总数仍 ≤ <code>max_domains</code></td><td>不直接取全量域</td></tr><tr><td>要把路由整个关掉</td><td><code>routing.enabled=false</code>，行为退回全量白名单</td><td>不做一半开一半关</td></tr></tbody></table></div>
+<p><code>routing.enabled=false</code> 是回退开关：上了新路由出了事，改一个字段、发一次配置单元就回去了，行为回到改动前。这个开关的代价是 120 个能力又全进 prompt 了，所以它只当救急用。</p>
+</section>
+<section class="sec" id="s11"><h2><span class="sec-num">11</span>11. 路由评测：540 条用例，四种规模</h2>
+<p>评测集 <code>eval_routing</code> 共 540 条，一条用例五个字段：<code>input</code>、<code>attachments</code>（<code>kind</code> 列表）、<code>expected_domains</code>、<code>expected_capabilities</code>、<code>catalog_scale</code>。其中单域 360 条，跨域 120 条，无关或该澄清的 60 条。</p>
+<div class="table-wrap"><table class="table table--spec"><thead><tr><th>指标</th><th>目标</th><th>怎么算</th></tr></thead><tbody><tr><td>域路由准确率</td><td>≥95%</td><td>预测域集合与期望的交并比</td></tr><tr><td>召回率 Recall@12</td><td>≥98%</td><td>期望能力里进了 top-12 的比例</td></tr><tr><td>dispatch 准确率</td><td>≥92%</td><td>dispatch 选中的能力与期望一致</td></tr><tr><td>非法计划率</td><td>≤0.5%</td><td>计划里出现未召回能力的 run 占比</td></tr><tr><td>路由耗时</td><td>p95 ≤80ms，规则路径 ≤5ms</td><td>从收到请求到返回 <code>RouterDecision</code></td></tr></tbody></table></div>
+<p>同一次评测跑四个目录规模：20、50、100、500。观察的规律是"规模一上去，召回率下降、TTFT（Time To First Token，首 token 延迟）变差"。下降超过 3–5 个百分点，就算是触到边界，需要改阈值、改召回，或者进到下一个形态。</p>
+<p>在线看两个日志：<code>agent.capability_routed</code> 带 <code>domain_ids</code>、<code>catalog_size</code>、<code>candidate_count</code>、<code>strategy</code>、<code>latency_ms</code>；<code>agent.plan.validation_failed</code> 看非法能力生成率。告警线：召回兜底率突增、clarify 率突增、路由 p95 超过 100ms。日志只记能力 id 与计数，不记用户输入。</p>
+</section>
+<section class="sec" id="s12"><h2><span class="sec-num">12</span>12. 失败模式</h2>
+<div class="table-wrap"><table class="table table--failure"><thead><tr><th>现象</th><th>根因</th><th>修法</th></tr></thead><tbody><tr><td>新能力上了白名单，却永远选不到</td><td>只改了白名单，注册表与域包里没加</td><td>三处同改：注册表、域包、白名单</td></tr><tr><td>该用的能力没被召回</td><td>缺 <code>trigger_examples</code>、阈值过高、跨域漏选</td><td>补例句与 tags；提高 top_k；跨域走并集</td></tr><tr><td>召回失败后有人把全量目录塞回去</td><td>"兜底"写成了全量注入</td><td>只允许 clarify、默认域包 top-K、扩域一次</td></tr><tr><td>"退款"被路由到 <code>c.order</code></td><td>域规则和例句没分开写</td><td>在 <code>c.after_sale</code> 例句里补"退款到哪了"；规则优先</td></tr><tr><td>一个能力在两个域重复注入</td><td>没去重，两个域包都写了</td><td>canonical 去重，取最高分，记主域</td></tr><tr><td>租户没订阅的能力被召回出来</td><td>L0 没过滤，L2 才想起来权重</td><td>先过滤再召回，不许把未授权能力描述注入 prompt</td></tr><tr><td>召回 12 条里一半不相关</td><td><code>min_score</code> 太低</td><td>阈值调到评测校准点，少召回优于多召回</td></tr><tr><td>top-12 被保底占满</td><td><code>must_include</code> 没有上限</td><td>保底最多 2 个名额</td></tr><tr><td>元数据与代码不一致</td><td>改了代码没改注册表，或者反过来</td><td>启动时三方校验，失败标 <code>excluded</code> 并告警</td></tr><tr><td>例句里出现真实用户对话</td><td>复制了几条真实会话</td><td>例句只收构造过的；不写用户数据</td></tr><tr><td><code>fallback_flow</code> 在 prompt 里被模型选了</td><td>把内部流程当成了候选</td><td>三个集合分开；<code>PlanValidator</code> 只认 <code>model_selectable</code></td></tr><tr><td>路由延迟超了预算</td><td>L1 每次都被调用</td><td>规则命中短路；域只有一个时跳过 L1</td></tr></tbody></table></div>
+</section>
+<section class="sec" id="s13"><h2><span class="sec-num">13</span>13. 否决与推翻条件</h2>
+<p>否掉的做法：全量目录注入（120 个就吃 1.2–1.8 万 token，500 个直接爆掉）；一开始就上向量库与持久化索引（120 个能力，进程内快照够用，等 500 再上）；一开始就上域协调 Agent（120 个还用不到第二层）；让 L1 直接选能力（120 条里错选率高，先选域把池子缩到 7 个再选）；让召回失败降级成全量目录（把刚省下的 token 还回去）；把召回结果当权限（召回错了顶多被拒，不能变成安全边界）；每请求查一次注册表（run 开始冻结快照，请求路径只读内存）。</p>
+<p>推翻条件：</p>
+<ol><li>能力超过 500，或单域超过 50 条，再评审 Domain Coordinator，受控两级委派。</li><li>Recall@12 跌破 95% 且加阈值不起作用，先扩 top_k 到 20，再考虑第二级。</li><li>域数超过 40，L1 的提示词装不下，改成分层域组先选组再选域。</li><li>路由 p95 超过 100ms，L1 改成纯规则，或者对 query 哈希做短缓存。</li><li>注册表在 500–1000 条之后，把 <code>app:capability_registry</code> 搬到 <code>pgvector</code>，运行时 API 的只读快照形状不变。</li></ol>
+</section>
+<section class="sec" id="s14"><h2><span class="sec-num">14</span>14. 验收</h2>
+<ol><li>说出 CapabilityMeta 的四个字段组，各给谁看；<code>trigger_examples</code> 与 <code>description</code> 有什么差别。</li><li>说出 <code>model_selectable</code>、<code>internal_flow_ids</code>、全量白名单三个集合的区别，各举一个用错它会产生什么后果。</li><li>给定一句"我的退款到哪了"，写出 L0 到 L2 的每一步过滤，并说出它命中的能力 id。</li><li>说出召回失败的四条路，哪一条被否掉了、为什么。</li><li>说出评测集的一个字段、一个指标目标和一个告警线。</li></ol>
+</section>
+<section class="sec" id="s15"><h2><span class="sec-num">15</span>15. 复盘卡</h2>
+<figure class="code code--ascii"><button class="copy" type="button">复制</button><pre><code>我原来以为能力越多就要加一层 Supervisor。实际先把 120 个能力放进 18 个域包、
+再召回 top-12 就够了，主 Agent 仍是唯一编排者。
+我原来以为召回是给模型&quot;多给点选项&quot;。实际它是在缩：缩到 12 条，
+越权与幻觉还要靠 PlanValidator 与 ToolGateway 二次拦。</code></pre></figure>
+</section>
+<section class="sec" id="s16"><h2><span class="sec-num">16</span>16. 延伸</h2>
+<ul><li><strong>M4 控制面</strong>：<a href="M4-control-plane-config-release.md">M4</a> 讲 <code>app:capability_registry</code> 与 <code>app:domain_packs</code> 这份快照怎么发布与冻结。</li><li><strong>M6 能力权限</strong>：召回之前还有四层闸。</li><li><strong>M11 主 Agent 三路分流</strong>：dispatch 拿到 12 条候选之后怎么选。</li><li><strong>M12 Plan IR</strong>：<code>PlanValidator</code> 怎么用 <code>model_selectable</code> 校验。</li><li><strong>M14 ToolGateway</strong>：L3 工具召回之后的授权与限流。</li><li><strong>M19 从 120 到 500+</strong>：什么时候引入域协调器。</li><li><strong>第 20 章 上下文</strong>：<a href="../part-06-harness/20-context-assembly.md">20</a> 讲上下文预算怎么切。</li></ul>
+<p>一句话收口：目录可以涨到 500，模型每一眼看到的仍然是 12 条候选、8 个工具、8 步计划——这三道闸不会随规模放宽。</p>
+</section></article>
+    <nav class="pager"><a class="nav-prev" href="M4-control-plane-config-release.html"><span>上一章</span><b>M4 · 控制面：配置单元与发布</b></a><a class="nav-next" href="S1-two-truths.html"><span>下一章</span><b>S1 · 两个实现：真源放在相反的位置</b></a></nav>
+    <footer class="foot">Agent Platform at Scale · 亿级 Agent 平台工程 · 教学构造</footer>
+  </main>
+</div>
+<script>
+/* 每段独立成 IIFE：某一段依赖的元素不存在时，不能影响其他段 */
+(function(){
+  var t = document.getElementById('theme');
+  if(!t) return;
+  function load(){ try{ return localStorage.getItem('theme'); }catch(e){ return null; } }
+  function store(v){ try{ localStorage.setItem('theme', v); }catch(e){} }
+  function apply(v){
+    document.documentElement.dataset.theme = v;
+    t.textContent = v === 'dark' ? '\u2600' : '\u263e';
+    t.setAttribute('aria-label', v === 'dark' ? '\u5207\u6362\u5230\u6d45\u8272' : '\u5207\u6362\u5230\u6df1\u8272');
+  }
+  var sysDark = false;
+  try{ sysDark = !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); }catch(e){}
+  var cur = load() || (sysDark ? 'dark' : 'light');
+  apply(cur);
+  t.addEventListener('click', function(){
+    cur = cur === 'dark' ? 'light' : 'dark';
+    apply(cur); store(cur);
+  });
+})();
+
+(function(){
+  var bar = document.getElementById('bar');
+  if(!bar) return;
+  function onScroll(){
+    var h = document.documentElement;
+    var max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max * 100) : 0) + '%';
+  }
+  addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+})();
+
+(function(){
+  document.querySelectorAll('.copy').forEach(function(b){
+    b.addEventListener('click', function(){
+      var code = b.parentElement.querySelector('code').innerText;
+      navigator.clipboard.writeText(code).then(function(){
+        b.textContent = '\u5df2\u590d\u5236';
+        setTimeout(function(){ b.textContent = '\u590d\u5236'; }, 1200);
+      });
+    });
+  });
+})();
+
+(function(){
+  var links = [].slice.call(document.querySelectorAll('.toc a'));
+  var secs = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  if(!secs.length) return;
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      if(e.isIntersecting){
+        links.forEach(function(l){ l.classList.remove('active'); });
+        var i = secs.indexOf(e.target);
+        if(i >= 0) links[i].classList.add('active');
+      }
+    });
+  }, {rootMargin:'-15% 0px -70% 0px'});
+  secs.forEach(function(s){ if(s) io.observe(s); });
+})();
+</script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: false, theme: "neutral",
+    fontFamily: '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif',
+    flowchart: { curve: "basis", useMaxWidth: true, nodeSpacing: 36, rankSpacing: 50 },
+    sequence: { useMaxWidth: true, wrap: true } });
+  const nodes = [...document.querySelectorAll("pre.mermaid")];
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    const src = node.textContent;
+    try {
+      const { svg } = await mermaid.render("mmd-" + i, src);
+      node.innerHTML = svg;
+    } catch (e) {
+      node.innerHTML = '<pre style="color:#b23">图 ' + (i + 1) + ' 渲染失败：' + String(e.message || e) + '</pre>';
+    }
+  }
+</script>
+</body>
+</html>
