@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>接入契约：/v1/runs 与事件流 · Agent Platform at Scale</title>
+<style>
+:root{
+  --paper:#fbf9f4; --paper-2:#f4f1e9; --ink:#1a1a1a; --ink-soft:#4a4a48;
+  --muted:#7a766d; --rule:#e3ded1; --navy:#16324f; --accent:#b23a24;
+  --teal:#14665f; --amber:#9a5b13;
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif;
+  --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --num:"Charter","Iowan Old Style",Georgia,serif;
+  --mono:"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  --maxw:41rem;
+}
+[data-theme="dark"]{
+  --paper:#14140f; --paper-2:#1c1c16; --ink:#f0ece1; --ink-soft:#c9c4b6;
+  --muted:#928d7e; --rule:#2f2e26; --navy:#a8c6e0; --accent:#e0705a;
+  --teal:#7fc9bf; --amber:#d8a45c;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--serif);
+  font-size:17.5px;line-height:1.95;-webkit-font-smoothing:antialiased;
+  text-align:justify;text-justify:inter-ideograph}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+a:hover{border-bottom-color:var(--accent)}
+em{font-style:italic;color:var(--ink-soft)}
+
+/* 顶栏 */
+.progress{position:fixed;top:0;left:0;right:0;height:2px;z-index:60;background:transparent}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .1s linear}
+.topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:18px;
+  padding:14px 34px;background:color-mix(in srgb,var(--paper) 88%,transparent);
+  backdrop-filter:blur(12px);border-bottom:1px solid var(--rule)}
+.brand{font-family:var(--sans);font-weight:650;font-size:14px;letter-spacing:.02em;
+  color:var(--ink);border:0}
+.brand span{color:var(--muted);font-weight:400;margin-left:5px}
+.crumb{font-family:var(--sans);font-size:12.5px;color:var(--muted);letter-spacing:.04em}
+.theme{margin-left:auto;border:1px solid var(--rule);background:transparent;color:var(--ink);
+  width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:13px;line-height:1}
+.theme:hover{border-color:var(--accent);color:var(--accent)}
+
+/* 骨架 */
+.shell{display:grid;grid-template-columns:220px minmax(0,1fr);gap:0;max-width:1120px;margin:0 auto}
+.rail{border-right:1px solid var(--rule)}
+.rail-inner{position:sticky;top:60px;padding:42px 20px 60px 34px}
+.rail-label{font-family:var(--sans);font-size:10.5px;letter-spacing:.18em;color:var(--muted);
+  text-transform:uppercase;margin-bottom:14px}
+.toc{display:flex;flex-direction:column;gap:2px}
+.toc a{display:flex;gap:9px;font-family:var(--sans);font-size:12.5px;line-height:1.5;
+  color:var(--muted);padding:5px 8px 5px 0;border:0;border-left:2px solid transparent;
+  padding-left:10px;text-align:left;transition:color .15s,border-color .15s}
+.toc a span{font-family:var(--num);font-size:11px;color:color-mix(in srgb,var(--muted) 70%,transparent);
+  padding-top:1px}
+.toc a:hover{color:var(--ink)}
+.toc a.active{color:var(--accent);border-left-color:var(--accent)}
+.toc a.active span{color:var(--accent)}
+.rail-foot{margin-top:26px;font-family:var(--sans);font-size:11px;color:var(--muted);
+  border-top:1px solid var(--rule);padding-top:12px}
+
+/* 正文 */
+.content{padding:0 44px 80px 56px;min-width:0}
+.prose{max-width:var(--maxw)}
+.prose--wide{max-width:54rem}
+.prose--wide table{font-size:13.5px}
+.prose--wide thead th{font-size:12px;white-space:normal}
+.ch-head{position:relative;padding:52px 0 0;margin-bottom:34px}
+.ch-ghost{position:absolute;top:-6px;left:-14px;font-family:var(--num);font-size:190px;
+  line-height:1;color:color-mix(in srgb,var(--accent) 9%,transparent);z-index:0;
+  letter-spacing:-.04em;pointer-events:none;user-select:none}
+.ch-kicker{position:relative;font-family:var(--sans);font-size:11.5px;letter-spacing:.2em;
+  color:var(--accent);text-transform:uppercase;margin-bottom:12px}
+.ch-head h1{position:relative;font-family:var(--sans);font-size:37px;line-height:1.28;
+  font-weight:640;letter-spacing:-.015em;margin:0;color:var(--ink)}
+.ch-rule{height:1px;background:var(--ink);opacity:.85;margin-top:26px;width:64px}
+
+.sec{margin-top:52px}
+.sec h2{position:relative;font-family:var(--sans);font-size:24px;line-height:1.4;font-weight:620;
+  letter-spacing:-.01em;margin:0 0 20px;padding-top:18px;border-top:1px solid var(--rule);
+  display:flex;align-items:baseline;gap:12px}
+.sec-num{font-family:var(--num);font-size:13px;color:var(--accent);letter-spacing:.06em;
+  border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:999px;
+  padding:1px 7px;flex:none;position:relative;top:-2px}
+h3{font-family:var(--sans);font-size:19px;font-weight:620;margin:34px 0 10px;color:var(--navy);
+  letter-spacing:-.005em}
+h4{font-family:var(--sans);font-size:16px;font-weight:600;margin:24px 0 8px;color:var(--ink-soft)}
+p{margin:0 0 1.05em}
+.prose > p:first-of-type::first-letter{font-size:2.6em;float:left;line-height:.92;
+  padding:6px 8px 0 0;color:var(--accent);font-family:var(--serif)}
+strong{font-weight:700;color:var(--ink);
+  background:linear-gradient(transparent 60%,color-mix(in srgb,var(--accent) 15%,transparent) 60%)}
+[data-theme="dark"] strong{background:linear-gradient(transparent 60%,color-mix(in srgb,var(--accent) 22%,transparent) 60%)}
+
+ul,ol{margin:0 0 1.1em;padding-left:1.35em}
+li{margin:.32em 0}
+li::marker{color:var(--accent)}
+
+/* 表格 */
+.table-wrap{margin:26px 0;overflow-x:auto;border:1px solid var(--rule);border-radius:3px;
+  background:color-mix(in srgb,var(--paper-2) 55%,var(--paper))}
+table{width:100%;border-collapse:collapse;font-family:var(--sans);font-size:14.5px;line-height:1.62}
+thead th{position:sticky;top:0;background:var(--paper-2);text-align:left;font-weight:600;
+  font-size:12.5px;letter-spacing:.04em;color:var(--ink-soft);padding:11px 14px;
+  border-bottom:1px solid var(--rule);white-space:nowrap}
+tbody td{padding:10px 14px;border-bottom:1px solid color-mix(in srgb,var(--rule) 65%,transparent);
+  vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:color-mix(in srgb,var(--paper-2) 35%,transparent)}
+tbody tr:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+tbody td:first-child{font-weight:600;color:var(--ink)}
+.table--failure thead th{color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--paper-2))}
+.table--spec thead th{color:var(--teal);background:color-mix(in srgb,var(--teal) 7%,var(--paper-2))}
+
+/* 代码 */
+.diagram{margin:34px 0;padding:26px 20px;background:#fbfaf6;border:1px solid var(--line,#e4dfd2);border-radius:4px;overflow-x:auto}
+.diagram .mermaid{display:flex;justify-content:center;font-size:14px}
+.diagram svg{max-width:100%;height:auto}
+.diagram figcaption{margin-top:12px;text-align:center;font-size:13px;color:#7a7466}
+.code{position:relative;margin:26px 0;border-radius:4px;overflow:hidden;
+  background:#17181c;border:1px solid #0d0e11}
+.code pre{margin:0;padding:20px 22px;overflow-x:auto}
+.code code{font-family:var(--mono);font-size:13px;line-height:1.75;color:#e8e3d7;
+  background:none;padding:0;white-space:pre}
+.code--ascii code{font-size:12.5px;line-height:1.6;color:#d8d2c4}
+.code-lang{position:absolute;top:9px;right:52px;font-family:var(--mono);font-size:10.5px;
+  letter-spacing:.1em;color:#7d7768;text-transform:uppercase}
+.copy{position:absolute;top:6px;right:8px;font-family:var(--sans);font-size:10.5px;
+  color:#8b8577;background:transparent;border:1px solid #33333a;border-radius:3px;
+  padding:3px 7px;cursor:pointer;opacity:0;transition:opacity .15s}
+.code:hover .copy{opacity:1}
+.copy:hover{color:#e8e3d7;border-color:#55555f}
+code{font-family:var(--mono);font-size:.87em;background:color-mix(in srgb,var(--ink) 7%,transparent);
+  padding:.12em .38em;border-radius:3px}
+
+/* 引用与组件 */
+blockquote{margin:24px 0;padding:4px 0 4px 18px;border-left:2px solid var(--rule);color:var(--ink-soft)}
+blockquote p{margin:.4em 0}
+.intro-card{margin:30px 0 34px;padding:22px 24px;background:color-mix(in srgb,var(--navy) 4%,var(--paper));
+  border:1px solid color-mix(in srgb,var(--navy) 18%,var(--rule));border-radius:3px}
+.intro-label{font-family:var(--sans);font-size:10.5px;letter-spacing:.22em;color:var(--navy);
+  text-transform:uppercase;margin-bottom:8px}
+.intro-title{font-family:var(--sans);font-size:14px;color:var(--ink);margin-bottom:10px}
+.intro-list{margin:0;padding-left:1.2em;font-size:16px;line-height:1.8}
+.intro-list li::marker{color:var(--navy)}
+
+.callout{position:relative;margin:26px 0;padding:18px 22px 18px 22px;border-radius:3px;
+  font-size:16.5px;line-height:1.8;border:1px solid}
+.callout-tag{position:absolute;top:-9px;left:14px;font-family:var(--sans);font-size:10.5px;
+  letter-spacing:.14em;padding:1px 8px;background:var(--paper);border-radius:2px}
+.callout--conclusion{border-color:color-mix(in srgb,var(--navy) 30%,transparent);
+  background:color-mix(in srgb,var(--navy) 5%,transparent)}
+.callout--conclusion .callout-tag{color:var(--navy);border:1px solid color-mix(in srgb,var(--navy) 30%,transparent)}
+.callout--warn{border-color:color-mix(in srgb,var(--amber) 35%,transparent);
+  background:color-mix(in srgb,var(--amber) 6%,transparent)}
+.callout--warn .callout-tag{color:var(--amber);border:1px solid color-mix(in srgb,var(--amber) 35%,transparent)}
+.callout--check{border-color:color-mix(in srgb,var(--teal) 32%,transparent);
+  background:color-mix(in srgb,var(--teal) 5%,transparent)}
+.callout--check .callout-tag{color:var(--teal);border:1px solid color-mix(in srgb,var(--teal) 32%,transparent)}
+
+.orn{height:1px;width:38px;background:var(--rule);margin:40px 0;position:relative}
+.orn::after{content:"";position:absolute;left:50%;top:-2px;width:5px;height:5px;
+  background:var(--accent);transform:translateX(-50%) rotate(45deg)}
+
+.closing{font-family:var(--sans);font-size:19px;line-height:1.75;color:var(--ink);
+  border-left:3px solid var(--accent);padding-left:18px;margin:22px 0}
+
+/* 翻页与页脚 */
+.pager{display:flex;gap:16px;margin:64px 0 0;max-width:var(--maxw)}
+.pager a,.pager i{flex:1;display:flex;flex-direction:column;gap:5px;padding:16px 18px;
+  border:1px solid var(--rule);border-radius:3px;border-bottom-width:1px}
+.pager a:hover{border-color:var(--accent)}
+.pager span{font-family:var(--sans);font-size:10.5px;letter-spacing:.16em;color:var(--muted)}
+.pager b{font-family:var(--sans);font-size:13.5px;font-weight:600;color:var(--ink)}
+.nav-next{text-align:right}
+.foot{max-width:var(--maxw);margin:52px 0 0;padding-top:18px;border-top:1px solid var(--rule);
+  font-family:var(--sans);font-size:11.5px;color:var(--muted);letter-spacing:.04em}
+
+/* 首页 */
+.home-main{max-width:980px;margin:0 auto;padding:64px 34px 90px}
+.home-kicker{font-family:var(--sans);font-size:11px;letter-spacing:.22em;color:var(--accent);
+  text-transform:uppercase;margin-bottom:18px}
+.home-head h1{font-family:var(--sans);font-size:58px;line-height:1.1;font-weight:660;
+  letter-spacing:-.03em;margin:0 0 20px}
+.home-head h1 .dot{color:var(--accent)}
+.home-sub{font-size:17px;color:var(--ink-soft);max-width:34em;margin:0 0 46px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.card{display:flex;gap:16px;align-items:flex-start;padding:20px 20px 18px;border:1px solid var(--rule);
+  border-radius:3px;background:color-mix(in srgb,var(--paper-2) 40%,var(--paper));border-bottom-width:1px}
+.card:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 4%,var(--paper))}
+.card-num{font-family:var(--num);font-size:26px;line-height:1;color:var(--accent);opacity:.75;flex:none}
+.card-part{font-family:var(--sans);font-size:10.5px;letter-spacing:.14em;color:var(--muted);
+  text-transform:uppercase;margin-bottom:6px}
+.card-title{font-family:var(--sans);font-size:15.5px;font-weight:600;line-height:1.45;color:var(--ink)}
+.card-meta{margin-left:auto;font-family:var(--num);font-size:11px;color:var(--muted);flex:none}
+
+/* 响应式 */
+@media(max-width:1000px){
+  .shell{grid-template-columns:1fr}
+  .rail{display:none}
+  .content{padding:0 26px 60px}
+  .ch-ghost{font-size:140px}
+  .home-head h1{font-size:40px}
+}
+@media print{
+  .topbar,.rail,.progress,.pager,.copy{display:none}
+  body{background:#fff;font-size:11.5pt}
+  .content{padding:0}
+  .sec{break-inside:avoid-page}
+}
+</style>
+</head>
+<body>
+<div class="progress"><i id="bar"></i></div>
+<header class="topbar">
+  <a class="brand" href="index.html">Agent Platform<span>at Scale</span></a>
+  <div class="crumb">商城方案 M2</div>
+  <button class="theme" id="theme" aria-label="切换主题">☾</button>
+</header>
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-inner">
+      <div class="rail-label">本章目录</div>
+      <nav class="toc"><a href="#s1"><span>01</span>. 结论：一个写入口，一条事件流</a><a href="#s2"><span>02</span>. 鉴权：BFF 签的是一份授权</a><a href="#s3"><span>03</span>. 请求信封：body 里没有身份字段</a><a href="#s4"><span>04</span>. 事件流：十四个事件，一条 seq</a><a href="#s5"><span>05</span>. 断线、确认、取消：三件事别混</a><a href="#s6"><span>06</span>. 错误协议：一张结构，两处落地</a><a href="#s7"><span>07</span>. 延迟预算：800ms 怎么分</a><a href="#s8"><span>08</span>. 配置项：这一章会碰到的几个</a><a href="#s9"><span>09</span>. 失败模式</a><a href="#s10"><span>10</span>. 否决与推翻条件</a><a href="#s11"><span>11</span>. 验收</a><a href="#s12"><span>12</span>. 复盘卡</a><a href="#s13"><span>13</span>. 延伸</a></nav>
+      <div class="rail-foot">商城方案</div>
+    </div>
+  </aside>
+  <main class="content">
+    <article class="prose{{WIDE}}"><header class="ch-head"><div class="ch-ghost">M2</div><div class="ch-kicker">商城方案</div><h1>接入契约：/v1/runs 与事件流</h1><div class="ch-rule"></div></header>
+<blockquote><p>M1 把三个平面和 33 个配置单元钉住了。这一章只讲平面之间那一条线：BFF 怎么把一次请求交给运行时，运行时怎么把结果送回。</p><p>读完应该能自己写一份给前端的接口文档：五个业务端点、一个信封、十四个事件、十六个错误码，不靠口头约定。</p></blockquote>
+<section class="sec" id="s1"><h2><span class="sec-num">01</span>1. 结论：一个写入口，一条事件流</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>方法</th><th>路径</th><th>鉴权</th><th>返回</th><th>用途</th></tr></thead><tbody><tr><td>GET</td><td><code>/health/live</code></td><td>无</td><td>200</td><td>进程存活，不依赖 PG、Redis、模型</td></tr><tr><td>GET</td><td><code>/health/ready</code></td><td>无</td><td>200 / 503</td><td>可接流量；draining 或未就绪时 503</td></tr><tr><td>POST</td><td><code>/internal/drain</code></td><td>仅内网</td><td>202</td><td>摘流，停止接新流量</td></tr><tr><td>POST</td><td><code>/v1/runs</code></td><td>内部 JWS</td><td>200 + <code>text/event-stream</code>，带 <code>X-Run-Id</code></td><td>建 run，从 seq=1 开始推</td></tr><tr><td>GET</td><td><code>/v1/runs/{run_id}/stream</code></td><td>内部 JWS</td><td>SSE</td><td>续看：<code>Last-Event-ID</code> 之后的事件</td></tr><tr><td>POST</td><td><code>/v1/runs/{run_id}/resume</code></td><td>内部 JWS</td><td>SSE</td><td>HITL（Human-in-the-Loop，人在回路）确认后继续跑</td></tr><tr><td>POST</td><td><code>/v1/runs/{run_id}/cancel</code></td><td>内部 JWS</td><td>202</td><td>协作取消</td></tr><tr><td>POST</td><td><code>/internal/hitl/callback</code></td><td>HMAC 签名</td><td>200</td><td>外部完成型确认的业务回调，不暴露公网</td></tr></tbody></table></div>
+<p>三条约定贯穿全章：</p>
+<ol><li><strong>run 是唯一的执行单位</strong>。除了 <code>/v1/runs</code> 建 run，其他端点都围绕一个已经存在的 <code>run_id</code>；重连走 GET stream，不走 POST。</li><li><strong>事件流就是带游标的日志</strong>。seq 从 1 连续递增，断线从游标补，执行器不动。</li><li><strong>身份只认签名</strong>。body 里没有 <code>user_id</code>、<code>tenant_id</code>，全部来自 <code>X-Internal-Context</code> 的 claim；前端改不出一个有权的人。</li></ol>
+</section>
+<section class="sec" id="s2"><h2><span class="sec-num">02</span>2. 鉴权：BFF 签的是一份授权</h2>
+<p>两种模式。<code>AUTH_MODE=bff_jws</code> 是默认，BFF 校验外部用户 JWT 后签发内部 JWS，走 <code>X-Internal-Context</code>。<code>AUTH_MODE=dev</code> 只允许 <code>ENV=dev</code>，非 dev 环境配成 dev 会在启动时校验失败，fail-closed。</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>请求头</th><th>谁填</th><th>说明</th></tr></thead><tbody><tr><td><code>X-Internal-Context</code></td><td>BFF</td><td>HS256 JWS，签过名的 RequestContext</td></tr><tr><td><code>X-Internal-Kid</code></td><td>BFF</td><td>密钥版本；缺省取 token 头的 kid，再缺省取 <code>BFF_CONTEXT_KID</code></td></tr><tr><td><code>X-Request-Id</code></td><td>BFF</td><td>可选；带了就要与 claim 里的 <code>request_id</code> 一致</td></tr><tr><td><code>traceparent</code></td><td>网关</td><td>W3C Trace Context（追踪上下文），串整条链路</td></tr><tr><td><code>Idempotency-Key</code></td><td>客户端</td><td>同 key 重复提交，返回同一个 run</td></tr><tr><td><code>Last-Event-ID</code></td><td>客户端</td><td>只在 GET stream 上用，续看的游标</td></tr></tbody></table></div>
+<p>验签有七个检查项，任何一项不过都是 401 或 403，先看成败再看业务：</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>检查项</th><th>规则</th><th>不过返回</th></tr></thead><tbody><tr><td>算法</td><td>只接受 HS256；<code>none</code> 和其他一律拒</td><td>401</td></tr><tr><td>有效期</td><td><code>exp</code> 已过期，或 <code>iat</code> 在未来</td><td>401</td></tr><tr><td>时钟偏差</td><td>±60s，可配 <code>BFF_CONTEXT_CLOCK_SKEW_SECONDS</code></td><td>—</td></tr><tr><td>iss / aud</td><td>白名单，默认 <code>bff</code> 与 <code>mall-runtime</code></td><td>403</td></tr><tr><td>TTL 上限</td><td><code>exp − iat ≤ 300s</code>（<code>BFF_CONTEXT_MAX_TTL_SECONDS</code>）</td><td>401</td></tr><tr><td>jti</td><td>进程内防重放</td><td>401</td></tr><tr><td>body_sha256</td><td>带了就要等于原始请求体的 SHA-256 小写 hex</td><td>403</td></tr></tbody></table></div>
+<p>失败原因只写服务端日志，不回给客户端：签名错、过期、重放，对外都是 <code>UNAUTHORIZED</code>。密钥轮换靠 <code>BFF_CONTEXT_SIGNING_KEYS</code>（<code>kid → secret</code> 的 JSON），与主密钥合并查找。</p>
+<p>密钥轮换不影响在途请求：验签先按 token 头的 <code>kid</code> 找密钥，找不到再回退到 <code>BFF_CONTEXT_KID</code> 对应的当前密钥。两套密钥可以同时生效一段时间，老 token 到期后自然只剩新密钥。</p>
+<p>claim 是这张契约里信息密度最高的部分，每个字段都要能说清"谁签发、缺了会怎样"：</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>claim</th><th>必填</th><th>取值</th><th>说明</th></tr></thead><tbody><tr><td>iss / aud / iat / exp / jti</td><td>是</td><td>—</td><td>上面七项验的对象</td></tr><tr><td>request_id</td><td>是</td><td>—</td><td>一次请求的 id，与 <code>X-Request-Id</code> 一致</td></tr><tr><td>app_id</td><td>是</td><td><code>mall-app</code> / <code>merchant-workbench</code> / <code>ops-console</code></td><td>应用</td></tr><tr><td>tenant_id</td><td>是</td><td>—</td><td>商家租户；平台侧入口填平台租户</td></tr><tr><td>principal_type</td><td>是</td><td><code>user</code> / <code>staff</code> / <code>operator</code></td><td>商城新增，三种主体靠它分</td></tr><tr><td>account_id</td><td>是</td><td>—</td><td>账号 id</td></tr><tr><td>user_id</td><td>user 必填</td><td>买家 id</td><td>只能看自己的对象</td></tr><tr><td>staff_id / role</td><td>staff 必填</td><td>员工 id、角色</td><td>角色决定能改什么</td></tr><tr><td>operator_id / permissions</td><td>operator 填</td><td>运营 id、权限点</td><td>跨租户只读为主</td></tr><tr><td>subject_id</td><td>是</td><td>活动业务对象 id，可为空</td><td>售前无订单时为空</td></tr><tr><td>entry_type</td><td>是</td><td><code>c_service</code> / <code>b_workbench</code> / <code>ops_console</code></td><td>决定 L0 选哪套主 Agent</td></tr><tr><td>conversation_id</td><td>否</td><td>—</td><td>多轮会话 id</td></tr><tr><td>locale</td><td>否</td><td>默认 <code>zh-CN</code></td><td></td></tr><tr><td>subject_units</td><td>否</td><td>数组</td><td>授权业务对象集合，缺省按单元素构造</td></tr><tr><td>body_sha256</td><td>否</td><td>64 hex</td><td>请求体摘要</td></tr><tr><td>client_capabilities</td><td>否</td><td>字典</td><td>客户端能力声明</td></tr></tbody></table></div>
+<p>三个字段最容易混：<code>principal_type</code> 说的是谁在说话，<code>entry_type</code> 说的是从哪个入口进来，<code>app_id</code> 说的是哪个客户端。同一个商家员工从工作台进来 <code>entry_type</code> 是 <code>b_workbench</code>，从运营台进来就是 <code>ops_console</code>，路由到的主 Agent 跟着变。</p>
+<p>三种主体填同一张 claim 表，差别只在三个字段，其余字段同形：</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>主体</th><th>principal_type</th><th>tenant_id</th><th>必带身份</th><th>entry_type</th></tr></thead><tbody><tr><td>C 端买家</td><td><code>user</code></td><td>店铺入口取商家租户，平台客服入口取平台租户</td><td><code>user_id</code></td><td><code>c_service</code></td></tr><tr><td>商家员工</td><td><code>staff</code></td><td>该商家</td><td><code>staff_id</code> + <code>role</code></td><td><code>b_workbench</code></td></tr><tr><td>平台运营</td><td><code>operator</code></td><td>平台租户</td><td><code>operator_id</code> + <code>permissions</code></td><td><code>ops_console</code></td></tr></tbody></table></div>
+<p>每张表都要能反查：拿到一个 claim，应该能说出它是被哪个 BFF 签发的、用的哪把密钥、过期后客户端是跳登录还是重新要上下文。</p>
+<p><code>tenant_id</code> 的填法值得单独说：买家从店铺客服进来，tenant 是那家店；从平台客服进来，tenant 是平台。订单归属的商家记在业务对象上（<code>merchant_id</code>），ToolGateway 校验时同时看 <code>user_id</code> 和 <code>merchant_id</code>，只看其中一个都不够。</p>
+<p><code>subject_units</code> 是这个契约的授权边界。它长这样：</p>
+<figure class="code code--lang"><span class="code-lang">json</span><button class="copy" type="button">复制</button><pre><code>[
+  {&quot;subject_id&quot;: &quot;O-20261222-8812&quot;, &quot;subject_type&quot;: &quot;order&quot;, &quot;relation&quot;: &quot;self&quot;,
+   &quot;active&quot;: true, &quot;authorized&quot;: true},
+  {&quot;subject_id&quot;: &quot;AS-77104&quot;, &quot;subject_type&quot;: &quot;after_sale&quot;, &quot;relation&quot;: &quot;self&quot;,
+   &quot;active&quot;: false, &quot;authorized&quot;: true}
+]</code></pre></figure>
+<p>四条规则：</p>
+<ul><li>BFF 只下发当前账号看得到的对象，运行时强制 <code>subject_id ∈ subject_units</code>，越界返回 <code>FORBIDDEN</code> 或 <code>SUBJECT_AMBIGUOUS</code>。</li><li>指代解析归主 Agent：用户说"那个退款"时在集合内选一个，选不出来就澄清，不许凭空补。</li><li><code>relation</code>、收件人姓名这类字段只是展示元数据，不写日志、不当授权依据。</li><li><code>subject_id</code> 由业务系统签发，唯一、稳定、不复用；Agent 不生成、不推断、不改写。</li></ul>
+<p>为什么这层校验放在 claim 而不是运行时现查？一次 run 会跨多个工具调用和多次模型调用，现查会让同一次执行在中途换授权；冻结一份快照，整条链路看到的权限才是同一份。</p>
+</section>
+<section class="sec" id="s3"><h2><span class="sec-num">03</span>3. 请求信封：body 里没有身份字段</h2>
+<p><code>POST /v1/runs</code> 的 body 只有这些字段：</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>字段</th><th>必填</th><th>约束</th><th>说明</th></tr></thead><tbody><tr><td><code>input</code></td><td>条件必填</td><td>0–8000 字符；无附件时非空</td><td>用户输入</td></tr><tr><td><code>trade_context</code></td><td>否</td><td>对象，单对象上下文</td><td>订单、物流、售后、会员摘要</td></tr><tr><td><code>trade_contexts</code></td><td>否</td><td>数组，按 <code>subject_id</code> 区分</td><td>多对象时的上下文</td></tr><tr><td><code>attachments</code></td><td>否</td><td>数组，数量与 kind 受 <code>app:multimodal</code> 限额</td><td>图片引用</td></tr><tr><td><code>task_type</code></td><td>否</td><td>白名单</td><td>固定 Flow 路由；不在白名单 → <code>INVALID_REQUEST</code></td></tr><tr><td><code>task_inputs</code></td><td>否</td><td>结构由 task_type 定</td><td>固定 Flow 的入参</td></tr></tbody></table></div>
+<p><code>input</code> 的「条件必填」说的是：带了 <code>attachments</code> 时允许只有图没有字，其余情况 <code>input</code> 不能为空。空输入的空跑在入口就被 400 拦住，不占后面的算力。</p>
+<p><code>trade_context</code> 是随请求带上的交易快照，形状如下：</p>
+<figure class="code code--lang"><span class="code-lang">json</span><button class="copy" type="button">复制</button><pre><code>{
+  &quot;subject_id&quot;: &quot;O-20261222-8812&quot;,
+  &quot;subject_type&quot;: &quot;order&quot;,
+  &quot;context_version&quot;: &quot;v1&quot;,
+  &quot;scope&quot;: [&quot;order&quot;, &quot;logistics&quot;, &quot;after_sale&quot;, &quot;member&quot;],
+  &quot;sections&quot;: {
+    &quot;order&quot;: {&quot;status&quot;: &quot;已签收&quot;, &quot;items&quot;: 2, &quot;paid&quot;: &quot;128.00&quot;},
+    &quot;logistics&quot;: {&quot;last_node&quot;: &quot;已签收&quot;, &quot;updated_at&quot;: &quot;2026-12-22T10:00:00+08:00&quot;},
+    &quot;after_sale&quot;: {&quot;status&quot;: &quot;退款审核中&quot;},
+    &quot;member&quot;: {&quot;level&quot;: &quot;V3&quot;, &quot;coupons&quot;: 2}
+  }
+}</code></pre></figure>
+<p>四条约定：</p>
+<ul><li>按请求传递、不落库；落库的是 run 的最小输入快照，见 M9。每个 <code>trade_contexts</code> 元素的 <code>subject_id</code> 都落在 <code>subject_units</code> 里且 <code>authorized=true</code>。</li><li>信封只做提示，不当判据：退款金额、库存、券门槛一律以 ToolGateway 调 OMS、库存、会员系统拿回来的值为准。BFF 组装信封时拿到的是三分钟前的快照，拿它算钱会出错。</li><li>每段带 <code>context_version</code>；结构变了就升版本，老版本客户端不炸。</li><li><code>attachments</code> 的 <code>image_url</code> 只收 https、≤2048 字符、无内嵌凭据、非私网字面量，拒 <code>data:</code> 和 Base64；不合规则 <code>INVALID_REQUEST</code>。</li></ul>
+<p><code>task_type</code> 是白名单路由：只接受 <code>flow:main_agent.orchestration.fixed_flows</code> 里注册的固定流程，不接受任意 <code>flow_id</code>、图定义或提示词；传了但没注册，按 fail-closed 返回 <code>INVALID_REQUEST</code>。</p>
+<p>响应头三件：每个响应带 <code>X-Request-Id</code> 与 <code>X-Trace-Id</code>，<code>/v1/runs</code> 额外带 <code>X-Run-Id</code>。<code>run_id</code> 由服务端生成，形如 <code>run_&lt;16 位 hex&gt;</code>，同时出现在响应头和 <code>run.started</code> 事件里。带 <code>Idempotency-Key</code> 时，同租户同 key 返回同一个 run，不重复执行；保留窗口与 run 的归档周期一致（M9）。</p>
+</section>
+<section class="sec" id="s4"><h2><span class="sec-num">04</span>4. 事件流：十四个事件，一条 seq</h2>
+<p>SSE 的线上格式长这样，<code>id:</code> 就是 seq：</p>
+<figure class="code code--ascii"><span class="code-lang">text</span><button class="copy" type="button">复制</button><pre><code>id: 9
+event: message.delta
+data: {&quot;text&quot;:&quot;您的退款正在审核，&quot;}
+
+id: 10
+event: tool.updated
+data: {&quot;step_id&quot;:&quot;st_4&quot;,&quot;tool_name&quot;:&quot;after_sale.get&quot;,&quot;status&quot;:&quot;succeeded&quot;,
+  &quot;risk_level&quot;:&quot;READ_ONLY&quot;,&quot;duration_ms&quot;:180,&quot;summary&quot;:&quot;查到售后单 AS-77104&quot;}</code></pre></figure>
+<div class="table-wrap"><table class="table"><thead><tr><th>事件</th><th>什么时候发</th><th>关键字段</th></tr></thead><tbody><tr><td><code>run.started</code></td><td>run 被接受后的第一件</td><td><code>run_id</code> / <code>entry_type</code> / <code>release_id</code> / <code>config_release_refs</code></td></tr><tr><td><code>status.updated</code></td><td>阶段变化</td><td><code>stage</code> / <code>message</code></td></tr><tr><td><code>plan.updated</code></td><td>计划新建或修订</td><td><code>plan_id</code> / <code>revision</code> / <code>items[]</code>（含 status、detail）</td></tr><tr><td><code>step.started</code></td><td>一步开始</td><td><code>step_id</code> / <code>parent_step_id</code> / <code>kind</code> / <code>title</code> / <code>summary</code></td></tr><tr><td><code>step.completed</code></td><td>一步结束</td><td><code>step_id</code> / <code>status</code> / <code>summary</code></td></tr><tr><td><code>tool.updated</code></td><td>工具调用状态变化</td><td><code>step_id</code> / <code>tool_name</code> / <code>risk_level</code> / <code>status</code> / <code>duration_ms</code> / <code>summary</code></td></tr><tr><td><code>message.delta</code></td><td>文本增量</td><td><code>text</code></td></tr><tr><td><code>card.updated</code></td><td>结构化卡片</td><td><code>card_id</code> / <code>card_type</code> / <code>payload</code></td></tr><tr><td><code>confirmation.required</code></td><td>写操作待确认</td><td><code>confirmation_id</code> / <code>subject_id</code> / <code>goal_id</code> / <code>summary</code> / <code>expires_at</code></td></tr><tr><td><code>confirmation.resolved</code></td><td>确认结果</td><td><code>confirmation_id</code> / <code>status</code> / <code>summary</code></td></tr><tr><td><code>run.completed</code></td><td>正常结束或取消</td><td><code>run_id</code> / <code>status</code>（<code>completed</code> 或 <code>cancelled</code>）</td></tr><tr><td><code>run.failed</code></td><td>失败或部分失败</td><td><code>run_id</code> / <code>error</code>（ErrorEvent）</td></tr><tr><td><code>system.draining</code></td><td>实例要下线</td><td><code>message</code> / <code>reconnect_after_ms</code></td></tr><tr><td><code>heartbeat</code></td><td>默认每 15s</td><td><code>ts</code>，不占 seq</td></tr></tbody></table></div>
+<p>十四个事件里只有 <code>message.delta</code> 会高频出现，一轮回答几百条；其余事件数量级在几十条以内。前端按事件名字符串分派，不认未知事件，遇到不认识的记日志后忽略。</p>
+<p>六条规则：</p>
+<ol><li>seq 从 1 开始，正整数，一次 run 内严格递增不跳号；SSE 的 <code>id:</code> 行就是 seq。</li><li><code>heartbeat</code> 没有 id，不占 seq，不影响游标。</li><li>事件只带用户可读摘要与引用：不带原始报文、完整 prompt、隐式思维链、密钥、模型原始输出。<code>tool.updated</code> 的 summary 是"查到售后单 AS-77104"这种一句话，不是工具的完整返回。</li><li>带 <code>subject_id</code> 的事件，多对象场景下 <code>subject_id</code> 与 <code>goal_id</code> 两个都要带。</li><li>文本与卡片分通道：<code>message.delta</code> 只放自然语言；结构化内容走 <code>card.updated</code>，<code>payload</code> ≤64KB、卡片数 ≤20，未闭合或校验不过不发半截 JSON。</li><li>终态事件与 run 状态同事务写：<code>run.completed</code> 和 <code>run.failed</code> 落库成功才推得出去。</li></ol>
+</section>
+<section class="sec" id="s5"><h2><span class="sec-num">05</span>5. 断线、确认、取消：三件事别混</h2>
+<figure class="diagram"><pre class="mermaid">sequenceDiagram
+  participant C as 客户端
+  participant B as BFF
+  participant R as 运行时
+  C-&gt;&gt;B: POST /v1/runs
+  B-&gt;&gt;R: 带 X-Internal-Context
+  R--&gt;&gt;C: 200 SSE，X-Run-Id
+  R--&gt;&gt;C: run.started（seq 1）
+  R--&gt;&gt;C: message.delta（seq 9）
+  Note over C: 断线
+  C-&gt;&gt;R: GET /v1/runs/run_x/stream，Last-Event-ID: 9
+  R--&gt;&gt;C: seq 大于 9 的历史回放，再接实时
+  R--&gt;&gt;C: confirmation.required（seq 14），流正常结束
+  C-&gt;&gt;R: POST /v1/runs/run_x/resume
+  R--&gt;&gt;C: 新流，seq 15 起
+  R--&gt;&gt;C: run.completed（seq 20）</pre></figure>
+<p>同一个"流没了"，在契约里是四种不同的状态，客户端要按事件名分别处理：</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>场景</th><th>客户端发什么</th><th>服务端做什么 → 结果</th></tr></thead><tbody><tr><td>断线重连</td><td><code>GET /v1/runs/{id}/stream</code><br><code>Last-Event-ID: 9</code></td><td>只回 seq&gt;9 的事件并续推 → 执行器不动</td></tr><tr><td>等待确认</td><td>不发请求</td><td>写 <code>waiting_confirmation</code> → 流在 <code>confirmation.required</code> 后结束</td></tr><tr><td>确认或拒绝</td><td><code>POST /v1/runs/{id}/resume</code></td><td>校验归属、pending、过期 → 返回新流，seq 接续</td></tr><tr><td>取消</td><td><code>POST /v1/runs/{id}/cancel</code></td><td>202，下一个检查点停 → <code>run.completed(status="cancelled")</code></td></tr><tr><td>重复提交</td><td>同一 <code>Idempotency-Key</code></td><td>同租户同 key 返回同一个 run → 不重复执行</td></tr><tr><td>实例下线</td><td>收到 <code>system.draining</code> 后重连</td><td>带 <code>reconnect_after_ms</code> 关流 → 重连别的实例</td></tr></tbody></table></div>
+<p>时序图里有一个容易看漏的点：<code>confirmation.required</code> 是 14 条 seq 里的一条，它带 seq、占游标；但它之后流就关了。客户端 <code>resume</code> 回来的新流，seq 从 15 接上，不从 1 重来。</p>
+<p>三点容易踩空：</p>
+<ul><li><code>confirmation.required</code> 之后流结束是协议规定的暂停，不是断线。前端拿它和 <code>run.completed</code> 一样看到流关闭，但前者要弹确认卡。把暂停当断线去 GET stream，会看到流立刻结束、拿不到确认入口。</li><li>跨实例的事件靠轮询事件表兜底，间隔 0.3s（<code>RUN_EVENT_POLL_INTERVAL_SECONDS</code>）；本实例产生的流走进程内通知立即推。跨实例重连多出一次轮询的等待是已知代价。</li><li><code>POST /v1/runs</code> 不接受 <code>Last-Event-ID</code> 去重放旧 run。重放只走 <code>GET .../stream</code>，创建与续看是两个动作。</li></ul>
+</section>
+<section class="sec" id="s6"><h2><span class="sec-num">06</span>6. 错误协议：一张结构，两处落地</h2>
+<p>HTTP 错误和流内错误是同一个 <code>ErrorEvent</code> 结构：HTTP 层用它当 4xx 的响应体，流内用它当 <code>run.failed.error</code>。</p>
+<figure class="code code--lang"><span class="code-lang">json</span><button class="copy" type="button">复制</button><pre><code>{&quot;error&quot;: {&quot;code&quot;: &quot;DEPENDENCY_UNAVAILABLE&quot;, &quot;user_message&quot;: &quot;库存服务暂时繁忙，请稍后重试&quot;,
+  &quot;retryable&quot;: true, &quot;retry_after_ms&quot;: 3000, &quot;trace_id&quot;: &quot;tr_9c2f&quot;,
+  &quot;scope&quot;: &quot;work_item&quot;, &quot;scope_id&quot;: &quot;wi_02&quot;}}</code></pre></figure>
+<p>十六个错误码，判 retryable 只看一件事：同样的请求过一会儿再发，有没有可能成功。</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>code</th><th>什么时候</th><th>retryable</th><th>客户端怎么办</th></tr></thead><tbody><tr><td><code>UNAUTHORIZED</code></td><td>验签失败、过期、jti 重放、claim 缺失</td><td>否</td><td>重新向 BFF 拿上下文</td></tr><tr><td><code>FORBIDDEN</code></td><td>对象不在 <code>subject_units</code>，角色无权限</td><td>否</td><td>提示无权限</td></tr><tr><td><code>INVALID_REQUEST</code></td><td>body 校验失败，task_type 未注册</td><td>否</td><td>改输入，别原地重试</td></tr><tr><td><code>SUBJECT_AMBIGUOUS</code></td><td>多对象指代歧义，或对象越界</td><td>否</td><td>让用户澄清是哪个订单</td></tr><tr><td><code>SAFETY_RED_FLAG</code></td><td>输入命中红线，如诱导骗取赔付</td><td>否</td><td>给固定文案</td></tr><tr><td><code>SAFETY_REFUSAL</code></td><td>模型拒答</td><td>否</td><td>给固定文案</td></tr><tr><td><code>HITL_REQUIRED</code></td><td>写操作没走 prepare_write，或没有有效确认</td><td>否</td><td>走确认流程</td></tr><tr><td><code>HITL_EXPIRED</code></td><td>确认过了 <code>expires_at</code></td><td>否</td><td>重新发起确认</td></tr><tr><td><code>DEPENDENCY_UNAVAILABLE</code></td><td>OMS、物流、支付等下游不可用</td><td>是</td><td>按 <code>retry_after_ms</code> 重试或换流程</td></tr><tr><td><code>RATE_LIMITED</code></td><td>触发限流</td><td>是</td><td>按 <code>retry_after_ms</code> 退避</td></tr><tr><td><code>MODEL_DEGRADED</code></td><td>模型超时，或结构化输出失败</td><td>是</td><td>可重试；连续两次走兜底文案</td></tr><tr><td><code>PARTIAL_FAILURE</code></td><td>多目标里部分失败</td><td>否</td><td>展示已完成的部分</td></tr><tr><td><code>STREAM_DISCONNECTED</code></td><td>推送链路断了</td><td>是</td><td>带 <code>Last-Event-ID</code> 重连</td></tr><tr><td><code>SERVICE_UNAVAILABLE</code></td><td>draining、未就绪、配置缺失或未发布</td><td>是</td><td>退避重试，换实例</td></tr><tr><td><code>INTERNAL_ERROR</code></td><td>未预期异常</td><td>否</td><td>带 <code>trace_id</code> 报障</td></tr><tr><td><code>AGENT_BUDGET_EXCEEDED</code></td><td>步数、工具调用、重规划或超时超限</td><td>否</td><td>提示换个说法，别原地重试</td></tr></tbody></table></div>
+<p>四条落地规矩：内部堆栈、底层 HTTP 状态、模型名、限流阈值只写日志，客户端只拿得到 <code>code</code>、<code>user_message</code>、<code>retryable</code>、<code>retry_after_ms</code>、<code>trace_id</code>、<code>scope</code> 六项；<code>retryable=true</code> 一定要带 <code>retry_after_ms</code>；<code>scope</code> 取 <code>run</code> / <code>work_item</code> / <code>step</code> 之一，<code>scope_id</code> 指到具体那一项；取消不新增错误码，用 <code>run.completed(status="cancelled")</code> 表达。</p>
+</section>
+<section class="sec" id="s7"><h2><span class="sec-num">07</span>7. 延迟预算：800ms 怎么分</h2>
+<p>全书的三条 SLO 是 TTFT（Time To First Token，首 token 延迟）p95 ≤800ms、TPOT p95 ≤50ms、端到端 p95 ≤9s。接入这一段只在 TTFT 的 800ms 里占：</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>段</th><th>预算</th><th>卡在哪</th></tr></thead><tbody><tr><td>接入 + 验签</td><td>≤20ms</td><td>同机房，验签是本地计算</td></tr><tr><td>前置护栏</td><td>≤400ms P95</td><td>规则 ≤100ms；guard 模型超时 300ms，超时退规则</td></tr><tr><td>路由 + 模型首字</td><td>≤380ms</td><td>分流调用出首字</td></tr><tr><td>合计</td><td>≤800ms</td><td>端到端实测的 TTFT p95</td></tr></tbody></table></div>
+<p>这是上界的切分，不是 p95 相加——第 1 章算过，分段 p95 相加会把端到端算大。每段给自己设的是上界，端到端以实测为准。</p>
+<p>这三个数是上界，不是预算的加法。实测时按段打点：<code>http.request.received</code> 到 <code>guard.completed</code> 的差值得护栏耗时，<code>guard.completed</code> 到 <code>llm.first_token</code> 得路由加首字。打点缺一段，预算就没法对账。</p>
+<p>前置护栏是这条链上最大的一笔开销：400ms，正好一半。所以 guard 用超时 300ms 的本地小模型，超时退回确定性规则，结果标 <code>guard_degraded=true</code>，不阻塞首字。被护栏拦下的请求走 <code>run.started → run.failed</code>，<code>error.code</code> 是 <code>SAFETY_RED_FLAG</code> 或 <code>SAFETY_REFUSAL</code>，<code>retryable=false</code>，文案固定。</p>
+<p>还有一条兜底：分流那次调用的首字窗口是 800ms（<code>FIRST_TOKEN_ACK_TIMEOUT_MS</code>）。到点还没出字，运行时先发一条 <code>message.delta</code> 的快速应答，不让用户对着空气等。</p>
+<p>要压预算，先知道钱花在哪：把 TTFT 目标从 800ms 放到 2s，2512 张卡这张账就要重算（第 13 章）。这个方案沿用 800ms。</p>
+</section>
+<section class="sec" id="s8"><h2><span class="sec-num">08</span>8. 配置项：这一章会碰到的几个</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>变量</th><th>默认</th><th>作用</th></tr></thead><tbody><tr><td><code>BFF_CONTEXT_MAX_TTL_SECONDS</code></td><td>300</td><td>内部上下文最长有效期</td></tr><tr><td><code>BFF_CONTEXT_CLOCK_SKEW_SECONDS</code></td><td>60</td><td>时钟偏差容忍</td></tr><tr><td><code>HEARTBEAT_INTERVAL_SECONDS</code></td><td>15</td><td>SSE 心跳间隔，小于网关 idle timeout</td></tr><tr><td><code>DRAIN_GRACE_SECONDS</code></td><td>30</td><td>优雅停机等在途的上限</td></tr><tr><td><code>terminationGracePeriodSeconds</code></td><td>90</td><td>K8s 给 Pod 的总时间</td></tr><tr><td><code>RUN_LEASE_TTL_SECONDS</code></td><td>30</td><td>run 租约</td></tr><tr><td><code>RUN_HEARTBEAT_INTERVAL_SECONDS</code></td><td>10</td><td>租约续期间隔</td></tr><tr><td><code>RUN_EVENT_POLL_INTERVAL_SECONDS</code></td><td>0.3</td><td>跨副本事件轮询兜底</td></tr><tr><td><code>FIRST_TOKEN_ACK_TIMEOUT_MS</code></td><td>800</td><td>首字兜底窗口</td></tr><tr><td><code>RUN_EVENT_RETENTION_DAYS</code></td><td>30</td><td>run / event 的保留天数</td></tr></tbody></table></div>
+</section>
+<section class="sec" id="s9"><h2><span class="sec-num">09</span>9. 失败模式</h2>
+<p>这一章能坏的地方集中在三条线：建 run、续看事件流、确认回调。</p>
+<div class="table-wrap"><table class="table table--failure"><thead><tr><th>现象</th><th>根因</th><th>修法</th><th>章</th></tr></thead><tbody><tr><td>用户点两次发送，跑了两次</td><td>前端没带 <code>Idempotency-Key</code>，后端没落唯一约束</td><td>同租户同 key 唯一索引，命中返回原 run</td><td>M7</td></tr><tr><td>重连后从 seq=1 重放，回答吐两遍</td><td>重连走了 <code>POST /v1/runs</code></td><td>重连只走 <code>GET /v1/runs/{id}/stream</code></td><td>M2</td></tr><tr><td>重连后少一条消息</td><td>客户端只看 <code>event:</code>，不看 <code>id:</code></td><td>以 id 为游标去重</td><td>M2</td></tr><tr><td>网关 60s 无数据断流</td><td>心跳没开，或被代理缓冲</td><td>15s 心跳 + <code>X-Accel-Buffering: no</code> + <code>Cache-Control: no-cache</code></td><td>M17</td></tr><tr><td>确认后一直转圈</td><td>把 <code>confirmation.required</code> 当断线</td><td>该事件是流正常结束，等用户点再 <code>/resume</code></td><td>M15</td></tr><tr><td>改了权限，在途 run 403</td><td>每次调用现查授权，没冻结</td><td>授权快照随 run 冻结，吊销才二次校验</td><td>M4</td></tr><tr><td>用户看到堆栈和模型名</td><td>错误对象直接透传异常</td><td>只下发六项字段</td><td>M2</td></tr><tr><td>429 重试把下游打爆</td><td><code>retryable</code> 错误没带 <code>retry_after_ms</code></td><td>强制带退避时间</td><td>M17</td></tr><tr><td>附件 URL 是 <code>data:</code></td><td>校验只看了大小</td><td>只收 https URL，拒 <code>data:</code> 与 Base64</td><td>M18</td></tr><tr><td>流一直不收尾</td><td>没监听 run 终态事件</td><td>终态事件与 run 状态同事务写</td><td>M7</td></tr></tbody></table></div>
+<p>十行里有六行的修法在别的章。这张表要背的是因果关系——哪条约定破了会出现哪种现象——不是一长串错误码。</p>
+</section>
+<section class="sec" id="s10"><h2><span class="sec-num">10</span>10. 否决与推翻条件</h2>
+<p>这份契约没选的几个候选：</p>
+<ul><li><strong>同步 HTTP 等完整答案</strong>。首字要等整轮跑完，2–9 秒；客户端断线结果就丢。用 SSE，后台执行。</li><li><strong>把 <code>Last-Event-ID</code> 也交给 <code>POST /v1/runs</code></strong>。创建与续看混成一个动作，重连会变成新建。拆成两个端点。</li><li><strong>WebSocket</strong>。这条链路是服务端单向推，SSE 的自动重连和 <code>id:</code> 游标已经够用；上双向要另做一套心跳与鉴权。</li><li><strong>body 里带 <code>user_id</code></strong>。可伪造，还和签名 claim 成两个来源。身份只从 JWS claim 来。</li><li><strong>把答案 JSON 拼进 <code>message.delta</code></strong>。前端要从文本里 <code>JSON.parse</code>，模型吐半截 JSON 界面就乱。文本与卡片分通道。</li></ul>
+<p>推翻条件：</p>
+<ol><li>客户端要和服务端在同一连接上高频互发（语音流、协同编辑）→ 换 WebSocket。</li><li>一次会话要同时订阅多个 run 的流 → 上多路复用网关；单 run 一条 SSE 会撞浏览器同域 6 连接的上限。</li><li>单条 <code>input</code> 要支持超过 8000 字符的长文 → 改成上传物件引用，不往 body 里塞。</li><li>需要推送与这个 run 无关的业务事件 → 另开推送通道。</li></ol>
+</section>
+<section class="sec" id="s11"><h2><span class="sec-num">11</span>11. 验收</h2>
+<p>读完这一章，应该能过下面五问：</p>
+<ol><li>拿一份 claim 清单，说出每个 claim 谁签发、怎么验、缺了返回什么码。</li><li>手写一条 <code>POST /v1/runs</code> 的 body，字段齐全、不含身份字段。</li><li>画出 <code>run.started → … → run.completed</code> 的事件序列，标出哪些事件带 seq、哪些不带。</li><li>给定「断线时最后收到 seq=9」，说出客户端下一个请求是什么，响应从第几条开始。</li><li>给定五个错误码，说出 retryable 的取值和客户端动作。</li></ol>
+<p>一个自测：把第 5 节的时序图和第 4 节的事件表对照着读，能逐行说出每一步发了哪个事件、seq 是多少。</p>
+</section>
+<section class="sec" id="s12"><h2><span class="sec-num">12</span>12. 复盘卡</h2>
+<figure class="code code--ascii"><button class="copy" type="button">复制</button><pre><code>我原来以为 SSE 断了要重新跑一次；实际是 GET /v1/runs/{id}/stream 带 Last-Event-ID，
+从事件日志补 seq &gt; 9 的事件，执行器不动。
+我原来以为重连就是重新 POST；实际 POST 是建 run，GET 才是续看。
+差在：断线是传输层的事，重跑是执行层的事。两者拆开，客户端才敢随便重连。</code></pre></figure>
+<p>一句话：一个写入口、一条带游标的事件流、一份签名的身份，接入层就这三样东西。</p>
+</section>
+<section class="sec" id="s13"><h2><span class="sec-num">13</span>13. 延伸</h2>
+<ul><li><strong>M3 三类主体与多端</strong>：claim 里的 principal 由谁签发，租户隔离落在哪一层。</li><li><strong>M4 控制面</strong>：<code>run.started</code> 里的 <code>config_release_refs</code> 怎么冻结。</li><li><strong>M7 RunManager</strong>：租约、fencing、sweeper 怎么接住这个契约。</li><li><strong>M9 状态与存储</strong>：seq 落在哪张表，保留 30 天。</li><li><strong>M12 / M13</strong>：<code>plan.updated</code> 与 <code>step.*</code> 事件从哪来。</li><li><strong>M15 HITL</strong>：<code>confirmation.required</code> 之后发生什么。</li><li><strong>M17 可观测</strong>：这些事件的埋点怎么写。</li><li>流式协议的上位背景在 <a href="../part-07-backpressure/25-backpressure-admission.md">第 25 章</a>；事件日志的机制在 <a href="../part-06-harness/19-session-log-and-replay.md">第 19 章</a>。</li></ul>
+</section></article>
+    <nav class="pager"><a class="nav-prev" href="M1-overview.html"><span>上一章</span><b>M1 · 全景：三种主体、三个平面、一次请求</b></a><a class="nav-next" href="S1-two-truths.html"><span>下一章</span><b>S1 · 两个实现：真源放在相反的位置</b></a></nav>
+    <footer class="foot">Agent Platform at Scale · 亿级 Agent 平台工程 · 教学构造</footer>
+  </main>
+</div>
+<script>
+/* 每段独立成 IIFE：某一段依赖的元素不存在时，不能影响其他段 */
+(function(){
+  var t = document.getElementById('theme');
+  if(!t) return;
+  function load(){ try{ return localStorage.getItem('theme'); }catch(e){ return null; } }
+  function store(v){ try{ localStorage.setItem('theme', v); }catch(e){} }
+  function apply(v){
+    document.documentElement.dataset.theme = v;
+    t.textContent = v === 'dark' ? '\u2600' : '\u263e';
+    t.setAttribute('aria-label', v === 'dark' ? '\u5207\u6362\u5230\u6d45\u8272' : '\u5207\u6362\u5230\u6df1\u8272');
+  }
+  var sysDark = false;
+  try{ sysDark = !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); }catch(e){}
+  var cur = load() || (sysDark ? 'dark' : 'light');
+  apply(cur);
+  t.addEventListener('click', function(){
+    cur = cur === 'dark' ? 'light' : 'dark';
+    apply(cur); store(cur);
+  });
+})();
+
+(function(){
+  var bar = document.getElementById('bar');
+  if(!bar) return;
+  function onScroll(){
+    var h = document.documentElement;
+    var max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max * 100) : 0) + '%';
+  }
+  addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+})();
+
+(function(){
+  document.querySelectorAll('.copy').forEach(function(b){
+    b.addEventListener('click', function(){
+      var code = b.parentElement.querySelector('code').innerText;
+      navigator.clipboard.writeText(code).then(function(){
+        b.textContent = '\u5df2\u590d\u5236';
+        setTimeout(function(){ b.textContent = '\u590d\u5236'; }, 1200);
+      });
+    });
+  });
+})();
+
+(function(){
+  var links = [].slice.call(document.querySelectorAll('.toc a'));
+  var secs = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  if(!secs.length) return;
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      if(e.isIntersecting){
+        links.forEach(function(l){ l.classList.remove('active'); });
+        var i = secs.indexOf(e.target);
+        if(i >= 0) links[i].classList.add('active');
+      }
+    });
+  }, {rootMargin:'-15% 0px -70% 0px'});
+  secs.forEach(function(s){ if(s) io.observe(s); });
+})();
+</script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: false, theme: "neutral",
+    fontFamily: '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif',
+    flowchart: { curve: "basis", useMaxWidth: true, nodeSpacing: 36, rankSpacing: 50 },
+    sequence: { useMaxWidth: true, wrap: true } });
+  const nodes = [...document.querySelectorAll("pre.mermaid")];
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    const src = node.textContent;
+    try {
+      const { svg } = await mermaid.render("mmd-" + i, src);
+      node.innerHTML = svg;
+    } catch (e) {
+      node.innerHTML = '<pre style="color:#b23">图 ' + (i + 1) + ' 渲染失败：' + String(e.message || e) + '</pre>';
+    }
+  }
+</script>
+</body>
+</html>
