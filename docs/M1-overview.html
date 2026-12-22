@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>全景：三种主体、三个平面、一次请求 · Agent Platform at Scale</title>
+<style>
+:root{
+  --paper:#fbf9f4; --paper-2:#f4f1e9; --ink:#1a1a1a; --ink-soft:#4a4a48;
+  --muted:#7a766d; --rule:#e3ded1; --navy:#16324f; --accent:#b23a24;
+  --teal:#14665f; --amber:#9a5b13;
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif;
+  --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --num:"Charter","Iowan Old Style",Georgia,serif;
+  --mono:"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  --maxw:41rem;
+}
+[data-theme="dark"]{
+  --paper:#14140f; --paper-2:#1c1c16; --ink:#f0ece1; --ink-soft:#c9c4b6;
+  --muted:#928d7e; --rule:#2f2e26; --navy:#a8c6e0; --accent:#e0705a;
+  --teal:#7fc9bf; --amber:#d8a45c;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--serif);
+  font-size:17.5px;line-height:1.95;-webkit-font-smoothing:antialiased;
+  text-align:justify;text-justify:inter-ideograph}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+a:hover{border-bottom-color:var(--accent)}
+em{font-style:italic;color:var(--ink-soft)}
+
+/* 顶栏 */
+.progress{position:fixed;top:0;left:0;right:0;height:2px;z-index:60;background:transparent}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .1s linear}
+.topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:18px;
+  padding:14px 34px;background:color-mix(in srgb,var(--paper) 88%,transparent);
+  backdrop-filter:blur(12px);border-bottom:1px solid var(--rule)}
+.brand{font-family:var(--sans);font-weight:650;font-size:14px;letter-spacing:.02em;
+  color:var(--ink);border:0}
+.brand span{color:var(--muted);font-weight:400;margin-left:5px}
+.crumb{font-family:var(--sans);font-size:12.5px;color:var(--muted);letter-spacing:.04em}
+.theme{margin-left:auto;border:1px solid var(--rule);background:transparent;color:var(--ink);
+  width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:13px;line-height:1}
+.theme:hover{border-color:var(--accent);color:var(--accent)}
+
+/* 骨架 */
+.shell{display:grid;grid-template-columns:220px minmax(0,1fr);gap:0;max-width:1120px;margin:0 auto}
+.rail{border-right:1px solid var(--rule)}
+.rail-inner{position:sticky;top:60px;padding:42px 20px 60px 34px}
+.rail-label{font-family:var(--sans);font-size:10.5px;letter-spacing:.18em;color:var(--muted);
+  text-transform:uppercase;margin-bottom:14px}
+.toc{display:flex;flex-direction:column;gap:2px}
+.toc a{display:flex;gap:9px;font-family:var(--sans);font-size:12.5px;line-height:1.5;
+  color:var(--muted);padding:5px 8px 5px 0;border:0;border-left:2px solid transparent;
+  padding-left:10px;text-align:left;transition:color .15s,border-color .15s}
+.toc a span{font-family:var(--num);font-size:11px;color:color-mix(in srgb,var(--muted) 70%,transparent);
+  padding-top:1px}
+.toc a:hover{color:var(--ink)}
+.toc a.active{color:var(--accent);border-left-color:var(--accent)}
+.toc a.active span{color:var(--accent)}
+.rail-foot{margin-top:26px;font-family:var(--sans);font-size:11px;color:var(--muted);
+  border-top:1px solid var(--rule);padding-top:12px}
+
+/* 正文 */
+.content{padding:0 44px 80px 56px;min-width:0}
+.prose{max-width:var(--maxw)}
+.prose--wide{max-width:54rem}
+.prose--wide table{font-size:13.5px}
+.prose--wide thead th{font-size:12px;white-space:normal}
+.ch-head{position:relative;padding:52px 0 0;margin-bottom:34px}
+.ch-ghost{position:absolute;top:-6px;left:-14px;font-family:var(--num);font-size:190px;
+  line-height:1;color:color-mix(in srgb,var(--accent) 9%,transparent);z-index:0;
+  letter-spacing:-.04em;pointer-events:none;user-select:none}
+.ch-kicker{position:relative;font-family:var(--sans);font-size:11.5px;letter-spacing:.2em;
+  color:var(--accent);text-transform:uppercase;margin-bottom:12px}
+.ch-head h1{position:relative;font-family:var(--sans);font-size:37px;line-height:1.28;
+  font-weight:640;letter-spacing:-.015em;margin:0;color:var(--ink)}
+.ch-rule{height:1px;background:var(--ink);opacity:.85;margin-top:26px;width:64px}
+
+.sec{margin-top:52px}
+.sec h2{position:relative;font-family:var(--sans);font-size:24px;line-height:1.4;font-weight:620;
+  letter-spacing:-.01em;margin:0 0 20px;padding-top:18px;border-top:1px solid var(--rule);
+  display:flex;align-items:baseline;gap:12px}
+.sec-num{font-family:var(--num);font-size:13px;color:var(--accent);letter-spacing:.06em;
+  border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:999px;
+  padding:1px 7px;flex:none;position:relative;top:-2px}
+h3{font-family:var(--sans);font-size:19px;font-weight:620;margin:34px 0 10px;color:var(--navy);
+  letter-spacing:-.005em}
+h4{font-family:var(--sans);font-size:16px;font-weight:600;margin:24px 0 8px;color:var(--ink-soft)}
+p{margin:0 0 1.05em}
+.prose > p:first-of-type::first-letter{font-size:2.6em;float:left;line-height:.92;
+  padding:6px 8px 0 0;color:var(--accent);font-family:var(--serif)}
+strong{font-weight:700;color:var(--ink);
+  background:linear-gradient(transparent 60%,color-mix(in srgb,var(--accent) 15%,transparent) 60%)}
+[data-theme="dark"] strong{background:linear-gradient(transparent 60%,color-mix(in srgb,var(--accent) 22%,transparent) 60%)}
+
+ul,ol{margin:0 0 1.1em;padding-left:1.35em}
+li{margin:.32em 0}
+li::marker{color:var(--accent)}
+
+/* 表格 */
+.table-wrap{margin:26px 0;overflow-x:auto;border:1px solid var(--rule);border-radius:3px;
+  background:color-mix(in srgb,var(--paper-2) 55%,var(--paper))}
+table{width:100%;border-collapse:collapse;font-family:var(--sans);font-size:14.5px;line-height:1.62}
+thead th{position:sticky;top:0;background:var(--paper-2);text-align:left;font-weight:600;
+  font-size:12.5px;letter-spacing:.04em;color:var(--ink-soft);padding:11px 14px;
+  border-bottom:1px solid var(--rule);white-space:nowrap}
+tbody td{padding:10px 14px;border-bottom:1px solid color-mix(in srgb,var(--rule) 65%,transparent);
+  vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:color-mix(in srgb,var(--paper-2) 35%,transparent)}
+tbody tr:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+tbody td:first-child{font-weight:600;color:var(--ink)}
+.table--failure thead th{color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--paper-2))}
+.table--spec thead th{color:var(--teal);background:color-mix(in srgb,var(--teal) 7%,var(--paper-2))}
+
+/* 代码 */
+.diagram{margin:34px 0;padding:26px 20px;background:#fbfaf6;border:1px solid var(--line,#e4dfd2);border-radius:4px;overflow-x:auto}
+.diagram .mermaid{display:flex;justify-content:center;font-size:14px}
+.diagram svg{max-width:100%;height:auto}
+.diagram figcaption{margin-top:12px;text-align:center;font-size:13px;color:#7a7466}
+.code{position:relative;margin:26px 0;border-radius:4px;overflow:hidden;
+  background:#17181c;border:1px solid #0d0e11}
+.code pre{margin:0;padding:20px 22px;overflow-x:auto}
+.code code{font-family:var(--mono);font-size:13px;line-height:1.75;color:#e8e3d7;
+  background:none;padding:0;white-space:pre}
+.code--ascii code{font-size:12.5px;line-height:1.6;color:#d8d2c4}
+.code-lang{position:absolute;top:9px;right:52px;font-family:var(--mono);font-size:10.5px;
+  letter-spacing:.1em;color:#7d7768;text-transform:uppercase}
+.copy{position:absolute;top:6px;right:8px;font-family:var(--sans);font-size:10.5px;
+  color:#8b8577;background:transparent;border:1px solid #33333a;border-radius:3px;
+  padding:3px 7px;cursor:pointer;opacity:0;transition:opacity .15s}
+.code:hover .copy{opacity:1}
+.copy:hover{color:#e8e3d7;border-color:#55555f}
+code{font-family:var(--mono);font-size:.87em;background:color-mix(in srgb,var(--ink) 7%,transparent);
+  padding:.12em .38em;border-radius:3px}
+
+/* 引用与组件 */
+blockquote{margin:24px 0;padding:4px 0 4px 18px;border-left:2px solid var(--rule);color:var(--ink-soft)}
+blockquote p{margin:.4em 0}
+.intro-card{margin:30px 0 34px;padding:22px 24px;background:color-mix(in srgb,var(--navy) 4%,var(--paper));
+  border:1px solid color-mix(in srgb,var(--navy) 18%,var(--rule));border-radius:3px}
+.intro-label{font-family:var(--sans);font-size:10.5px;letter-spacing:.22em;color:var(--navy);
+  text-transform:uppercase;margin-bottom:8px}
+.intro-title{font-family:var(--sans);font-size:14px;color:var(--ink);margin-bottom:10px}
+.intro-list{margin:0;padding-left:1.2em;font-size:16px;line-height:1.8}
+.intro-list li::marker{color:var(--navy)}
+
+.callout{position:relative;margin:26px 0;padding:18px 22px 18px 22px;border-radius:3px;
+  font-size:16.5px;line-height:1.8;border:1px solid}
+.callout-tag{position:absolute;top:-9px;left:14px;font-family:var(--sans);font-size:10.5px;
+  letter-spacing:.14em;padding:1px 8px;background:var(--paper);border-radius:2px}
+.callout--conclusion{border-color:color-mix(in srgb,var(--navy) 30%,transparent);
+  background:color-mix(in srgb,var(--navy) 5%,transparent)}
+.callout--conclusion .callout-tag{color:var(--navy);border:1px solid color-mix(in srgb,var(--navy) 30%,transparent)}
+.callout--warn{border-color:color-mix(in srgb,var(--amber) 35%,transparent);
+  background:color-mix(in srgb,var(--amber) 6%,transparent)}
+.callout--warn .callout-tag{color:var(--amber);border:1px solid color-mix(in srgb,var(--amber) 35%,transparent)}
+.callout--check{border-color:color-mix(in srgb,var(--teal) 32%,transparent);
+  background:color-mix(in srgb,var(--teal) 5%,transparent)}
+.callout--check .callout-tag{color:var(--teal);border:1px solid color-mix(in srgb,var(--teal) 32%,transparent)}
+
+.orn{height:1px;width:38px;background:var(--rule);margin:40px 0;position:relative}
+.orn::after{content:"";position:absolute;left:50%;top:-2px;width:5px;height:5px;
+  background:var(--accent);transform:translateX(-50%) rotate(45deg)}
+
+.closing{font-family:var(--sans);font-size:19px;line-height:1.75;color:var(--ink);
+  border-left:3px solid var(--accent);padding-left:18px;margin:22px 0}
+
+/* 翻页与页脚 */
+.pager{display:flex;gap:16px;margin:64px 0 0;max-width:var(--maxw)}
+.pager a,.pager i{flex:1;display:flex;flex-direction:column;gap:5px;padding:16px 18px;
+  border:1px solid var(--rule);border-radius:3px;border-bottom-width:1px}
+.pager a:hover{border-color:var(--accent)}
+.pager span{font-family:var(--sans);font-size:10.5px;letter-spacing:.16em;color:var(--muted)}
+.pager b{font-family:var(--sans);font-size:13.5px;font-weight:600;color:var(--ink)}
+.nav-next{text-align:right}
+.foot{max-width:var(--maxw);margin:52px 0 0;padding-top:18px;border-top:1px solid var(--rule);
+  font-family:var(--sans);font-size:11.5px;color:var(--muted);letter-spacing:.04em}
+
+/* 首页 */
+.home-main{max-width:980px;margin:0 auto;padding:64px 34px 90px}
+.home-kicker{font-family:var(--sans);font-size:11px;letter-spacing:.22em;color:var(--accent);
+  text-transform:uppercase;margin-bottom:18px}
+.home-head h1{font-family:var(--sans);font-size:58px;line-height:1.1;font-weight:660;
+  letter-spacing:-.03em;margin:0 0 20px}
+.home-head h1 .dot{color:var(--accent)}
+.home-sub{font-size:17px;color:var(--ink-soft);max-width:34em;margin:0 0 46px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.card{display:flex;gap:16px;align-items:flex-start;padding:20px 20px 18px;border:1px solid var(--rule);
+  border-radius:3px;background:color-mix(in srgb,var(--paper-2) 40%,var(--paper));border-bottom-width:1px}
+.card:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 4%,var(--paper))}
+.card-num{font-family:var(--num);font-size:26px;line-height:1;color:var(--accent);opacity:.75;flex:none}
+.card-part{font-family:var(--sans);font-size:10.5px;letter-spacing:.14em;color:var(--muted);
+  text-transform:uppercase;margin-bottom:6px}
+.card-title{font-family:var(--sans);font-size:15.5px;font-weight:600;line-height:1.45;color:var(--ink)}
+.card-meta{margin-left:auto;font-family:var(--num);font-size:11px;color:var(--muted);flex:none}
+
+/* 响应式 */
+@media(max-width:1000px){
+  .shell{grid-template-columns:1fr}
+  .rail{display:none}
+  .content{padding:0 26px 60px}
+  .ch-ghost{font-size:140px}
+  .home-head h1{font-size:40px}
+}
+@media print{
+  .topbar,.rail,.progress,.pager,.copy{display:none}
+  body{background:#fff;font-size:11.5pt}
+  .content{padding:0}
+  .sec{break-inside:avoid-page}
+}
+</style>
+</head>
+<body>
+<div class="progress"><i id="bar"></i></div>
+<header class="topbar">
+  <a class="brand" href="index.html">Agent Platform<span>at Scale</span></a>
+  <div class="crumb">商城方案 M1</div>
+  <button class="theme" id="theme" aria-label="切换主题">☾</button>
+</header>
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-inner">
+      <div class="rail-label">本章目录</div>
+      <nav class="toc"><a href="#s1"><span>01</span>. 结论：先记住四个数</a><a href="#s2"><span>02</span>. 三个平面：谁决定、谁执行、谁记住</a><a href="#s3"><span>03</span>. 三种主体：tenant 是商家，不是用户</a><a href="#s4"><span>04</span>. 33 个 Agent 配置单元：3 + 24 + 6</a><a href="#s5"><span>05</span>. 一次请求：七个节点，三个出口</a><a href="#s6"><span>06</span>. 七条原则</a><a href="#s7"><span>07</span>. 账本：沿用全书四个数</a><a href="#s8"><span>08</span>. 章节地图：四组，19 章</a><a href="#s9"><span>09</span>. 失败模式</a><a href="#s10"><span>10</span>. 否决与推翻条件</a><a href="#s11"><span>11</span>. 验收</a><a href="#s12"><span>12</span>. 复盘卡</a><a href="#s13"><span>13</span>. 延伸</a></nav>
+      <div class="rail-foot">商城方案</div>
+    </div>
+  </aside>
+  <main class="content">
+    <article class="prose{{WIDE}}"><header class="ch-head"><div class="ch-ghost">M1</div><div class="ch-kicker">商城方案</div><h1>全景：三种主体、三个平面、一次请求</h1><div class="ch-rule"></div></header>
+<blockquote><p>Part VI-D 是这套书的第六个部分：不读别人的实现，从自己的约束出发，写一版商城 Agent 平台的方案。</p><p>全组 19 章，规模按一组数来定：<strong>3 类主体、18 个域包、120 个能力、33 个 Agent 配置单元</strong>。这一章先把坐标钉住，后面每章都从这张图往下走。</p></blockquote>
+<div class="orn"></div>
+<section class="sec" id="s1"><h2><span class="sec-num">01</span>1. 结论：先记住四个数</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>数</th><th>值</th><th>它回答的问题</th></tr></thead><tbody><tr><td>主体</td><td>3</td><td>谁在说话：C 端买家、商家员工、平台运营</td></tr><tr><td>域包</td><td>18</td><td>能力怎么分组：C 端 10、商家端 6、平台端 2</td></tr><tr><td>能力</td><td>120</td><td>一次请求最多被召回其中 12 个</td></tr><tr><td>Agent 配置单元</td><td>33</td><td>3 个主 Agent + 24 个子 Agent + 6 个平台级 Agent</td></tr></tbody></table></div>
+<p>这四个数后面每一章都要用。33 个 Agent 不是 33 个进程、33 个模型、33 张卡——它是 33 行配置：每行有 prompt、模型、工具白名单、预算、评测集，由同一个运行时装载。一个域子 Agent 的"执行"，是主 Agent 的一次调用：传进去 <code>SubAgentRequest</code>，出来 <code>SubAgentResult</code>。</p>
+<p>这条边界决定了扩容方式：加一个域包，加的是配置和评测集，不是一个服务。</p>
+</section>
+<section class="sec" id="s2"><h2><span class="sec-num">02</span>2. 三个平面：谁决定、谁执行、谁记住</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>平面</th><th>管什么</th><th>什么时候被读</th><th>写在哪</th></tr></thead><tbody><tr><td>控制面</td><td>配置、发布、能力目录、授权策略、模型注册表、评测门禁</td><td>run 开始那一刻读一次，然后冻结</td><td>配置库、发布表</td></tr><tr><td>运行面</td><td>RunManager、主 Agent、子 Agent、ToolGateway、护栏、记忆读写</td><td>每个事件、每一步</td><td>事件日志、run 状态</td></tr><tr><td>数据面</td><td>run / event / confirmation / memory_job 四张表、记忆快照、对象存储</td><td>被运行面读写</td><td>自有存储</td></tr></tbody></table></div>
+<figure class="diagram"><pre class="mermaid">flowchart LR
+  CP[&quot;控制面&lt;br/&gt;配置 · 发布 · 能力目录 · 授权策略&quot;] --&gt;|&quot;run 开始读一次 release 快照&quot;| RT[&quot;运行面&lt;br/&gt;RunManager · 主/子 Agent · ToolGateway&quot;]
+  RT --&gt;|&quot;事件 · 状态&quot;| DP[&quot;数据面&lt;br/&gt;run / event / confirmation / memory&quot;]
+  DP -. &quot;下一轮读回&quot; .-&gt; RT</pre></figure>
+<p>这三个平面不是网络分层，是责任分层。三条边界：</p>
+<ol><li>一条 run 在 <code>create_run</code> 时冻结 <code>config_refs</code>（配置单元版本、能力目录版本、授权快照）；此后的发布不影响在途 run。</li><li>运行面是唯一能写 run 状态的地方；控制面改配置，产生的是一个新 release，不改某条 run。</li><li>回滚是把 release 指回旧版本，不去改在途 run 的字段。</li></ol>
+<p>越界的代价很具体。运行中回查配置，一次发布会让在途 run 一半用旧 prompt、一半用新 prompt，同一个问题的答案对不上；模型直连数据库，权限校验没地方放，也没法在日志里还原它当时看到了什么。</p>
+</section>
+<section class="sec" id="s3"><h2><span class="sec-num">03</span>3. 三种主体：tenant 是商家，不是用户</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>主体</th><th>从哪来</th><th>身份三件套</th><th>典型的第一句话</th><th>主 Agent 配置</th></tr></thead><tbody><tr><td>C 端买家</td><td>App / Web / H5 客服</td><td><code>user_id</code> + 订单号</td><td>我的订单到哪了</td><td><code>flow:main_agent:c</code></td></tr><tr><td>商家员工</td><td>商家工作台（客服 / 运营）</td><td><code>tenant_id</code> + <code>staff_id</code> + <code>role</code></td><td>帮我处理这批售后</td><td><code>flow:main_agent:b</code></td></tr><tr><td>平台运营</td><td>运营后台</td><td><code>operator_id</code> + 权限点</td><td>这条投诉怎么判</td><td><code>flow:main_agent:ops</code></td></tr></tbody></table></div>
+<p>算账本时，tenant 是商家。买家的 <code>user_id</code> 不挂在某个商家名下，但他发起的每一条订单挂在商家名下，所以一次请求的 subject 是 <code>(user_id, order_id)</code>，不是单独的 <code>user_id</code>。商家员工和买家看的是同一份能力目录，可见集不同：同一个退款动作，C 端看到的是提交申请，商家端看到的是审核通过或驳回。</p>
+<p>隔离落在三处：</p>
+<ul><li>查询强制带 <code>tenant_id</code>，数据库行级安全（RLS，Row Level Security）兜底；</li><li>subject 归属在进入 ToolGateway 之前校验；</li><li>写操作的确认记录里记归属，<code>/resume</code> 时再校验一次，跨人确认直接 403。</li></ul>
+<figure class="code code--lang"><span class="code-lang">json</span><button class="copy" type="button">复制</button><pre><code>{
+  &quot;tenant_id&quot;: &quot;m_1024&quot;,
+  &quot;principal&quot;: {&quot;type&quot;: &quot;user&quot;, &quot;user_id&quot;: &quot;u_88&quot;},
+  &quot;subject&quot;: {&quot;type&quot;: &quot;af_order&quot;, &quot;id&quot;: &quot;O-20261222-8812&quot;},
+  &quot;input&quot;: {&quot;text&quot;: &quot;我的退款到哪了？&quot;},
+  &quot;idempotency_key&quot;: &quot;u_88:turn_7&quot;
+}</code></pre></figure>
+<p>上面是 <code>/v1/runs</code> 的最小信封。它带了三件事：主体有 <code>principal.type</code>，subject 有归属，幂等键由客户端给。后面的 M2 展开它的全部字段。</p>
+</section>
+<section class="sec" id="s4"><h2><span class="sec-num">04</span>4. 33 个 Agent 配置单元：3 + 24 + 6</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>类别</th><th>数量</th><th>名字示例</th><th>负责</th><th>不做</th></tr></thead><tbody><tr><td>主 Agent</td><td>3</td><td><code>flow:main_agent:c</code> / <code>:b</code> / <code>:ops</code></td><td>分流、出计划、汇总</td><td>不直调业务工具</td></tr><tr><td>域子 Agent</td><td>18</td><td><code>agent:c.after_sale</code></td><td>本域内理解与回答</td><td>不跨域</td></tr><tr><td>审核子 Agent</td><td>6</td><td><code>agent:c.after_sale.review</code></td><td>对涉钱、涉权结果独立复核</td><td>不出最终答复</td></tr><tr><td>平台级 Agent</td><td>6</td><td><code>guard</code>、<code>route</code>、<code>memory_extract</code>、<code>session_summary</code>、<code>member_summary</code>、<code>eval_judge</code></td><td>横切整条链路</td><td>不属于任何域</td></tr></tbody></table></div>
+<p>24 个子 Agent = 18 个域各 1 个主理，加上 6 个涉钱涉权域各 1 个独立审核：<code>c.order</code>、<code>c.after_sale</code>、<code>b.order</code>、<code>b.after_sale</code>、<code>b.catalog</code>、<code>p.risk</code>。审核子 Agent 不信任主理的结论，自己读一遍输入再给通过或不通过。</p>
+<p>一个能力要不要拆成子 Agent，看四条：领域隔离、独立权限、独立演进、独立评测。四条全中的（比如退换退款有自己的判断、有自己的权限点、自己的 prompt 版本和评测集）才拆；只中一两条的写成工具或固定流程。按这个门槛量，120 个能力里只有 24 个够格成为子 Agent，其余是工具。</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>主体</th><th>域包（括号里是能力数）</th><th>能力合计</th><th>子 Agent</th></tr></thead><tbody><tr><td>C 端</td><td><code>c.pre_sale</code> 8 · <code>c.product</code> 7 · <code>c.order</code> 8 · <code>c.after_sale</code> 8 · <code>c.invoice</code> 4 · <code>c.promo</code> 6 · <code>c.member</code> 5 · <code>c.payment</code> 5 · <code>c.complaint</code> 4 · <code>c.service</code> 5</td><td>60</td><td>12</td></tr><tr><td>商家端</td><td><code>b.reception</code> 9 · <code>b.order</code> 9 · <code>b.after_sale</code> 9 · <code>b.catalog</code> 8 · <code>b.marketing</code> 6 · <code>b.analytics</code> 4</td><td>45</td><td>9</td></tr><tr><td>平台端</td><td><code>p.policy</code> 9 · <code>p.risk</code> 6</td><td>15</td><td>3</td></tr></tbody></table></div>
+</section>
+<section class="sec" id="s5"><h2><span class="sec-num">05</span>5. 一次请求：七个节点，三个出口</h2>
+<figure class="diagram"><pre class="mermaid">flowchart TB
+  A[&quot;POST /v1/runs&lt;br/&gt;BFF 鉴权 · 脱敏&quot;] --&gt; B[&quot;前置护栏&lt;br/&gt;规则 → guard 模型&quot;]
+  B --&gt; C[&quot;RunManager&lt;br/&gt;建 run · 租约 · 事件&quot;]
+  C --&gt; D{&quot;主 Agent 分流&quot;}
+  D --&gt;|direct_answer| E[&quot;直接流式回答&quot;]
+  D --&gt;|fast_path| F[&quot;单步：子 Agent / Flow&quot;]
+  D --&gt;|complex_path| G[&quot;Plan IR → 执行循环&quot;]
+  F --&gt; H[&quot;子 Agent&lt;br/&gt;24 个域与审核 Agent&quot;]
+  G --&gt; H
+  H --&gt; I[&quot;ToolGateway&lt;br/&gt;授权 · 幂等 · 限流&quot;]
+  I --&gt; J[&quot;写操作 → confirmation.required&quot;]
+  J --&gt;|&quot;/resume&quot;| G
+  E --&gt; K[&quot;run.completed&quot;]
+  G --&gt; K
+  F --&gt; K
+  K --&gt; L[&quot;终态钩子&lt;br/&gt;memory_job 入队&quot;]
+  L --&gt; M[&quot;Worker：事实抽取 + 会话摘要&quot;]
+  M -. &quot;下一轮读&quot; .-&gt; C</pre></figure>
+<p>买家在 App 里问「我的退款到哪了」。这句话依次经过七个节点：</p>
+<ol><li><strong>接入</strong>。BFF 验签、脱敏后 <code>POST /v1/runs</code>，带 <code>Idempotency-Key</code>。返回 <code>run_id</code>，随后是一条 SSE（Server-Sent Events，服务器推送事件）流。</li><li><strong>前置护栏</strong>。确定性规则的 P95 ≤100ms，guard 模型超时 300ms，前置整体 P95 ≤400ms。被拦下就 <code>run.failed</code>，带上命中规则。</li><li><strong>RunManager</strong>。<code>create_run</code> 写 <code>status=queued</code>，冻结 <code>config_refs</code>；<code>claim_run</code> 领租约，fencing token 加一。此后这个 run 只归这个 worker。客户端断开不取消 run。</li><li><strong>主 Agent 分流</strong>。<code>direct_answer</code> 直接流式回答；<code>fast_path</code> 是单步子 Agent；<code>complex_path</code> 先出 Plan 再循环。分流那一次调用的超时是 800ms，超时先发一个 ACK 兜底首字。</li><li><strong>执行</strong>。complex_path 的每一步是一个 PlanItem：读项可并行（同批 ≤4），写项同批最多 1 个。子 Agent 走统一的 <code>SubAgentRequest → SubAgentResult</code>。</li><li><strong>ToolGateway</strong>。每次调用校验授权、限流、幂等键。<code>MUTATION_CRITICAL</code> 的写只 <code>prepare_write</code>，写一条 <code>confirmation.required</code>，run 置为 <code>waiting_confirmation</code>，等 <code>/resume</code> 才 commit。</li><li><strong>收尾</strong>。汇总后 <code>run.completed</code>；终态钩子往 <code>memory_job</code> 入队，Worker 异步做事实抽取与会话摘要。下一轮只读已提交的快照。</li></ol>
+<p>每一步都有硬上限，超了由运行时收口，不等模型自己收敛：</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>上限</th><th>默认</th><th>卡在哪</th></tr></thead><tbody><tr><td><code>max_steps</code></td><td>12</td><td>子 Agent 的 ReAct 循环</td></tr><tr><td><code>max_replans</code></td><td>3</td><td>一次 run 的重规划次数</td></tr><tr><td><code>max_plan_items</code></td><td>8</td><td>complex_path 的计划项，常态 3–5</td></tr><tr><td><code>max_parallel_items</code></td><td>4</td><td>同批并行的 ready 项</td></tr><tr><td><code>max_tool_calls_total</code></td><td>20</td><td>一次 run 的调用总数</td></tr><tr><td><code>max_tool_calls_per_subagent</code></td><td>8</td><td>单个子 Agent</td></tr><tr><td><code>task_timeout_ms</code></td><td>120000</td><td>整个任务</td></tr></tbody></table></div>
+<p>一个有 40 步还没结束的 run，一定在某个上限上被掐掉了。</p>
+</section>
+<section class="sec" id="s6"><h2><span class="sec-num">06</span>6. 七条原则</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>原则</th><th>一句话</th><th>落在哪个组件</th><th>违反了会怎样</th></tr></thead><tbody><tr><td>LLM as Policy, Runtime as Engine</td><td>模型只出结构化建议，状态机在代码里</td><td>状态机、预算、权限、确认、恢复</td><td>让模型决定要不要重试，预算就收不住</td></tr><tr><td>能力平铺、中心调度</td><td>主 Agent 只编排，不直调业务</td><td><code>SubAgentRequest</code> / <code>Result</code></td><td>主 Agent 直接 invoke 退款接口，权限没地方校验</td></tr><tr><td>在线读、后台写</td><td>在线只读已提交的快照，写记忆异步</td><td>终态钩子 → <code>memory_job</code></td><td>在请求里等摘要生成，首字延迟翻倍</td></tr><tr><td>状态可恢复</td><td>状态落库，事件按 seq 回放</td><td><code>run.state</code>、checkpoint</td><td>状态只在内存，进程一挂这场会话就没了</td></tr><tr><td>并发与幂等</td><td>run 级 lease + fencing，工具四层幂等键</td><td><code>claim_run</code>、ToolGateway</td><td>两个 worker 同时跑一个 run，用户收到两次退款</td></tr><tr><td>安全红线</td><td>PII 脱敏，不入日志，失败 fail-closed</td><td>BFF、日志、护栏</td><td>手机号进了 trace，日志被人导出</td></tr><tr><td>可观测</td><td><code>request_id</code> / <code>trace_id</code> / <code>run_id</code> 贯穿</td><td>事件字典</td><td>出问题找不到是哪一步</td></tr></tbody></table></div>
+</section>
+<section class="sec" id="s7"><h2><span class="sec-num">07</span>7. 账本：沿用全书四个数</h2>
+<p>这一组不另造规模：1.5 亿轮/日、峰值 7,000 QPS、2,512 张卡、0.517 分/轮。33 个配置单元是设计数，不是容量数——它们跑在同一组无状态 worker 上，容量由推理层的卡和调度决定（第 13 章）。</p>
+<p>和账本有关的一次换算：120 个能力的目录按每条 100–150 token 算，全量注入是 1.2–1.8 万 token；一次请求只把 ≤12 条送进 prompt，约 1,200–1,800 token。差的这十倍，就是 L1 域路由和 L2 能力召回存在的理由：</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>层</th><th>输入</th><th>输出</th><th>谁做</th></tr></thead><tbody><tr><td>L0 入口预路由</td><td>主体、入口、附件、租户</td><td>主 Agent 配置 + 可用域包</td><td>确定性规则</td></tr><tr><td>L1 域路由</td><td>用户输入</td><td>18 个域里选 1–2 个</td><td>规则 + 轻量分类</td></tr><tr><td>L2 能力召回</td><td>域候选 + 用户输入</td><td>可见能力 ≤12</td><td>语义 + 权限标签</td></tr><tr><td>L3 工具召回</td><td>子 Agent 输入</td><td>可见工具 ≤8–12</td><td>语义 + 权限标签</td></tr></tbody></table></div>
+<p>L0 还要顺手按权限裁掉整块域包：一个没开通退换退款的商家，<code>c.after_sale</code> 在目录这一层就被删掉，模型看不见它。</p>
+</section>
+<section class="sec" id="s8"><h2><span class="sec-num">08</span>8. 章节地图：四组，19 章</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>组</th><th>章</th><th>读完能回答</th></tr></thead><tbody><tr><td>坐标</td><td>M1–M2</td><td>三种主体、三个平面、请求怎么进来</td></tr><tr><td>控制面</td><td>M3–M6</td><td>谁配、配什么、谁能用：多端、发布、目录、权限</td></tr><tr><td>运行面</td><td>M7–M15</td><td>一次 run 怎么跑完，崩了谁接，写操作怎么确认</td></tr><tr><td>数据与上线</td><td>M16–M19</td><td>记忆怎么读写，怎么观测，怎么扩到 500+</td></tr></tbody></table></div>
+<p>看权限，直接读 M3、M5、M6 三章；要看一次 run 的完整来路，按 M7 → M8 → M11 → M12 → M13 → M14 → M15 的顺序读。</p>
+</section>
+<section class="sec" id="s9"><h2><span class="sec-num">09</span>9. 失败模式</h2>
+<div class="table-wrap"><table class="table table--failure"><thead><tr><th>现象</th><th>根因</th><th>在哪一章</th></tr></thead><tbody><tr><td>买家看到了别人的订单</td><td>subject 归属只在目录层校验，ToolGateway 没再查</td><td>M6、M14</td></tr><tr><td>改了租户权限，在途 run 立刻 403</td><td>权限没随 run 冻结，每次调用现查</td><td>M6</td></tr><tr><td>商家员工能用改价</td><td>目录按租户裁剪，没按角色裁剪</td><td>M6</td></tr><tr><td>子 Agent 调了没授权的工具</td><td>只靠目录裁剪，ToolGateway 不验证</td><td>M14</td></tr><tr><td>恢复了两次退款</td><td>幂等键没进四层键</td><td>M14</td></tr><tr><td>一个 run 跑到 40 步</td><td><code>max_steps</code> / <code>max_tool_calls</code> 没设</td><td>M8、M12</td></tr><tr><td>记忆读回已删除的偏好</td><td>删除只管当前快照，旧版本复活</td><td>M16</td></tr><tr><td>主 Agent 选了未开通的能力</td><td>目录没按 <code>tenant_capability</code> 裁剪</td><td>M6</td></tr><tr><td>发布后一半 run 用新 prompt</td><td>run 开始时没冻结 release</td><td>M4</td></tr></tbody></table></div>
+</section>
+<section class="sec" id="s10"><h2><span class="sec-num">10</span>10. 否决与推翻条件</h2>
+<p>这份方案明确否掉四个选项：</p>
+<ul><li><strong>每个 Agent 一个独立服务</strong>。33 个配置单元跑在同一个运行时，加一个域包只加一行配置。否掉的理由是运维成本：33 个服务的发布、扩缩、监控、值班是另一本书的量。</li><li><strong>多层 Supervisor / Swarm</strong>。主 Agent 是唯一编排者。120 个能力这个量级用不上第二级；到 500–1000 个能力或单域超过 50 条时，再评估 Domain Coordinator。</li><li><strong>全量注入 120 个能力</strong>。1.2–1.8 万 token 的目录，一次请求撑不住，改用 L0–L3 路由。</li><li><strong>在线写记忆</strong>。摘要要走模型，延迟不可控；改为终态入队、Worker 异步，在线只读快照。</li></ul>
+<p>推翻条件：</p>
+<ol><li>能力数到 500–1000，或单域超过 50 条：引入 Domain Coordinator。</li><li>主体只有一类（例如只做 C 端）：去掉 M3 的主体矩阵，权限从四层退化成两层。</li><li>没有涉钱写操作：M15 的 HITL 可以省，但 ToolGateway 的授权和幂等不能省。</li><li>全程无多轮：记忆与续看可以砍。</li></ol>
+</section>
+<section class="sec" id="s11"><h2><span class="sec-num">11</span>11. 验收</h2>
+<p>读完 M1，应该能回答五个问题，答不上来就回对应的章：</p>
+<ol><li>三个平面各写哪张表？哪个平面在 run 开始后还会被读？</li><li>33 个配置单元怎么分？24 = 18 + 6 的 6 是哪些域？</li><li>一次买家请求从 POST 到 <code>memory_job</code>，经过哪七个节点？</li><li>L0–L3 每层的输入、输出是什么？</li><li>权限四层闸，每层由谁配，没通过时怎么表现？</li></ol>
+<p>一个自测：在纸上画 §2 的三平面图和 §5 的请求图。两张图对得上，这一章就懂了。</p>
+</section>
+<section class="sec" id="s12"><h2><span class="sec-num">12</span>12. 复盘卡</h2>
+<figure class="code code--ascii"><button class="copy" type="button">复制</button><pre><code>我原来以为 33 个 Agent 是 33 个服务；实际是一个运行时里的 33 行配置：
+3 个主 Agent（每个主体一个）、18 个域子 Agent、6 个审核子 Agent、6 个平台级 Agent。
+差在：拆 Agent 的门槛是领域隔离、独立权限、独立演进、独立评测四条，不是「这个功能有点复杂」。</code></pre></figure>
+<p>一句话：先把 33 个配置单元摆到三个平面两张图上，再谈它们各自怎么跑。</p>
+</section>
+<section class="sec" id="s13"><h2><span class="sec-num">13</span>13. 延伸</h2>
+<ul><li><strong>M2 接入契约</strong>：<code>/v1/runs</code>、上下文信封、SSE 续看、错误码。</li><li><strong>M3 三类主体与多端</strong>：身份怎么传，租户隔离在哪一层。</li><li><strong>M5 域包与能力目录</strong>：18 个域包怎么长出 120 个能力，L1/L2 怎么召回。</li><li><strong>M6 能力权限：四层闸</strong>：谁能用哪个能力。</li><li>机制在 <a href="../part-06-harness/18-runtime-overview.md">第 18 章</a> 与 <a href="../part-06-harness/S1-two-truths.md">S1 两个实现</a> 里，这套方案只引用结论。</li></ul>
+</section></article>
+    <nav class="pager"><a class="nav-prev" href="39A-content-safety-guard.html"><span>上一章</span><b>39A · 内容安全：守卫模型与分层防御</b></a><a class="nav-next" href="S1-two-truths.html"><span>下一章</span><b>S1 · 两个实现：真源放在相反的位置</b></a></nav>
+    <footer class="foot">Agent Platform at Scale · 亿级 Agent 平台工程 · 教学构造</footer>
+  </main>
+</div>
+<script>
+/* 每段独立成 IIFE：某一段依赖的元素不存在时，不能影响其他段 */
+(function(){
+  var t = document.getElementById('theme');
+  if(!t) return;
+  function load(){ try{ return localStorage.getItem('theme'); }catch(e){ return null; } }
+  function store(v){ try{ localStorage.setItem('theme', v); }catch(e){} }
+  function apply(v){
+    document.documentElement.dataset.theme = v;
+    t.textContent = v === 'dark' ? '\u2600' : '\u263e';
+    t.setAttribute('aria-label', v === 'dark' ? '\u5207\u6362\u5230\u6d45\u8272' : '\u5207\u6362\u5230\u6df1\u8272');
+  }
+  var sysDark = false;
+  try{ sysDark = !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); }catch(e){}
+  var cur = load() || (sysDark ? 'dark' : 'light');
+  apply(cur);
+  t.addEventListener('click', function(){
+    cur = cur === 'dark' ? 'light' : 'dark';
+    apply(cur); store(cur);
+  });
+})();
+
+(function(){
+  var bar = document.getElementById('bar');
+  if(!bar) return;
+  function onScroll(){
+    var h = document.documentElement;
+    var max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max * 100) : 0) + '%';
+  }
+  addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+})();
+
+(function(){
+  document.querySelectorAll('.copy').forEach(function(b){
+    b.addEventListener('click', function(){
+      var code = b.parentElement.querySelector('code').innerText;
+      navigator.clipboard.writeText(code).then(function(){
+        b.textContent = '\u5df2\u590d\u5236';
+        setTimeout(function(){ b.textContent = '\u590d\u5236'; }, 1200);
+      });
+    });
+  });
+})();
+
+(function(){
+  var links = [].slice.call(document.querySelectorAll('.toc a'));
+  var secs = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  if(!secs.length) return;
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      if(e.isIntersecting){
+        links.forEach(function(l){ l.classList.remove('active'); });
+        var i = secs.indexOf(e.target);
+        if(i >= 0) links[i].classList.add('active');
+      }
+    });
+  }, {rootMargin:'-15% 0px -70% 0px'});
+  secs.forEach(function(s){ if(s) io.observe(s); });
+})();
+</script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: false, theme: "neutral",
+    fontFamily: '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif',
+    flowchart: { curve: "basis", useMaxWidth: true, nodeSpacing: 36, rankSpacing: 50 },
+    sequence: { useMaxWidth: true, wrap: true } });
+  const nodes = [...document.querySelectorAll("pre.mermaid")];
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    const src = node.textContent;
+    try {
+      const { svg } = await mermaid.render("mmd-" + i, src);
+      node.innerHTML = svg;
+    } catch (e) {
+      node.innerHTML = '<pre style="color:#b23">图 ' + (i + 1) + ' 渲染失败：' + String(e.message || e) + '</pre>';
+    }
+  }
+</script>
+</body>
+</html>

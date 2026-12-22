@@ -283,7 +283,11 @@ def parse_meta(path):
         if m:
             num, name = m.group(1), m.group(2)
         else:
-            num, name = "00", title
+            m = re.match(r"^([A-Z]\d+[A-Z]?)\s*·\s*(.+)$", title)
+            if m:
+                num, name = m.group(1), m.group(2)
+            else:
+                num, name = "00", title
     part = path.parent.name
     return {"num": num, "title": name, "part": PART_NAMES.get(part, part), "raw": text}
 
@@ -296,6 +300,7 @@ PART_NAMES = {
     "part-04-capacity": "容量与成本",
     "part-05-token-economics": "Token 经济",
     "part-06-harness": "Harness",
+    "part-06d-mall-agent": "商城方案",
     "part-07-backpressure": "接入与背压",
     "part-08-storage": "数据与存储",
     "part-09-ha": "高可用",
@@ -377,10 +382,13 @@ def main():
     def _key(m):
         n = m["num"]
         if n.isdigit():
-            return (0, int(n), "")
+            return (0, int(n), 0, "")
         if re.match(r"^\d+[A-Z]$", n):
-            return (0, int(n[:-1]), n[-1])
-        return (1, 0, n)
+            return (0, int(n[:-1]), 1, n[-1])
+        mm = re.match(r"^([A-Z])(\d+)([A-Z]?)$", n)
+        if mm:
+            return (1, ord(mm.group(1)), int(mm.group(2)), mm.group(3))
+        return (2, 0, 0, n)
 
     metas.sort(key=_key)
     for idx, m in enumerate(metas):
