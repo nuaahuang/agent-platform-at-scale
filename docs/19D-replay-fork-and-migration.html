@@ -291,7 +291,7 @@ blockquote p{margin:.4em 0}
 </section>
 <section class="sec" id="s6"><h2><span class="sec-num">06</span>6. 旧程序读到新日志怎么办</h2>
 <p>两个方向，处理方式不同：</p>
-<div class="table-wrap"><table class="table"><thead><tr><th>场景</th><th>现象</th><th>策略</th></tr></thead><tbody><tr><td>旧程序读新日志</td><td>遇到未知 <code>type</code> 或未知字段</td><td>未知类型分两类：<strong>可跳过的</strong>（<code>telemetry/<em></code>、<code>feedback/</em></code>）跳过并计数；<strong>不可跳过的</strong>（surface 事件、<code>turn/*</code>）拒绝加载</td></tr><tr><td>新程序读旧日志</td><td>字段缺失或语义变化</td><td>懒迁移：读的时候按当前版本解释，缺字段填默认，不认识的旧字段丢弃</td></tr></tbody></table></div>
+<div class="table-wrap"><table class="table"><thead><tr><th>场景</th><th>现象</th><th>策略</th></tr></thead><tbody><tr><td>旧程序读新日志</td><td>遇到未知 <code>type</code> 或未知字段</td><td>未知类型分两类：<strong>可跳过的</strong>（<code>telemetry/*</code>、<code>feedback/*</code>）跳过并计数；<strong>不可跳过的</strong>（surface 事件、<code>turn/*</code>）拒绝加载</td></tr><tr><td>新程序读旧日志</td><td>字段缺失或语义变化</td><td>懒迁移：读的时候按当前版本解释，缺字段填默认，不认识的旧字段丢弃</td></tr></tbody></table></div>
 <p>"不可跳过"的判断标准很简单：<strong>跳过它会不会改变模型看到的历史</strong>。会，就必须拒绝——宁可打不开，也不能打开一个少了几轮记忆的会话让模型接着说。</p>
 <p>未知字段的处理要宽松（向前兼容），未知类型的处理要严格（向后兼容的安全边界）。这两条经常被写反：字段宽松是对的，类型宽松会让新版本引入的语义悄悄丢失。</p>
 </section>

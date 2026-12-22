@@ -164,7 +164,7 @@ DSH 是"机制参考实现"，AgentScope Java 是"企业分布式落地实现"�
 | M1 | [全景：三种主体、三个平面、一次请求](part-06d-mall-agent/M1-overview.md) | 一次买家咨询经过哪些面？33 个 Agent 怎么分工？ | 总图 + 33 个 Agent 预设表 + 请求时序 |
 | M2 | [接入契约：/v1/runs 与事件流](part-06d-mall-agent/M2-ingress-contract.md) | 请求怎么进来？上下文信封带什么？SSE 断线怎么续？ | 端点表 + 信封 schema + 错误表 |
 | M3 | [三类主体与多端：一个运行时，三张门](part-06d-mall-agent/M3-principals-and-multi-surface.md) | 身份怎么传？租户隔离在哪一层？三个产品面怎么共用一个运行时？ | 主体—入口矩阵 + 隔离图 |
-| M4 | 控制面：配置单元与发布 | release 怎么冻结到一次 run？怎么回滚？ | 配置单元表 + 发布流程 |
+| M4 | [控制面：配置单元与发布](part-06d-mall-agent/M4-control-plane-config-release.md) | release 怎么冻结到一次 run？怎么回滚？ | 配置单元表 + 发布流程 |
 | M5 | 域包与能力目录 | 一个能力怎么描述与找到？18 域 120 能力怎么召回？ | 能力 schema + 域包 manifest + 路由伪代码 |
 | M6 | 能力权限：四层闸 | 谁能用哪个能力？可见与可调用差在哪？ | 权限矩阵 + 判定顺序 + 审计表 |
 | M7 | 运行面：RunManager | 租约、fencing、心跳、sweeper、取消；两个请求同时跑一个 run 怎么办？ | 租约状态机 + 接管时序 |

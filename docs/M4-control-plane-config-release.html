@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>控制面：配置单元与发布 · Agent Platform at Scale</title>
+<style>
+:root{
+  --paper:#fbf9f4; --paper-2:#f4f1e9; --ink:#1a1a1a; --ink-soft:#4a4a48;
+  --muted:#7a766d; --rule:#e3ded1; --navy:#16324f; --accent:#b23a24;
+  --teal:#14665f; --amber:#9a5b13;
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC",Georgia,serif;
+  --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --num:"Charter","Iowan Old Style",Georgia,serif;
+  --mono:"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  --maxw:41rem;
+}
+[data-theme="dark"]{
+  --paper:#14140f; --paper-2:#1c1c16; --ink:#f0ece1; --ink-soft:#c9c4b6;
+  --muted:#928d7e; --rule:#2f2e26; --navy:#a8c6e0; --accent:#e0705a;
+  --teal:#7fc9bf; --amber:#d8a45c;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--serif);
+  font-size:17.5px;line-height:1.95;-webkit-font-smoothing:antialiased;
+  text-align:justify;text-justify:inter-ideograph}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+a:hover{border-bottom-color:var(--accent)}
+em{font-style:italic;color:var(--ink-soft)}
+
+/* 顶栏 */
+.progress{position:fixed;top:0;left:0;right:0;height:2px;z-index:60;background:transparent}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .1s linear}
+.topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:18px;
+  padding:14px 34px;background:color-mix(in srgb,var(--paper) 88%,transparent);
+  backdrop-filter:blur(12px);border-bottom:1px solid var(--rule)}
+.brand{font-family:var(--sans);font-weight:650;font-size:14px;letter-spacing:.02em;
+  color:var(--ink);border:0}
+.brand span{color:var(--muted);font-weight:400;margin-left:5px}
+.crumb{font-family:var(--sans);font-size:12.5px;color:var(--muted);letter-spacing:.04em}
+.theme{margin-left:auto;border:1px solid var(--rule);background:transparent;color:var(--ink);
+  width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:13px;line-height:1}
+.theme:hover{border-color:var(--accent);color:var(--accent)}
+
+/* 骨架 */
+.shell{display:grid;grid-template-columns:220px minmax(0,1fr);gap:0;max-width:1120px;margin:0 auto}
+.rail{border-right:1px solid var(--rule)}
+.rail-inner{position:sticky;top:60px;padding:42px 20px 60px 34px}
+.rail-label{font-family:var(--sans);font-size:10.5px;letter-spacing:.18em;color:var(--muted);
+  text-transform:uppercase;margin-bottom:14px}
+.toc{display:flex;flex-direction:column;gap:2px}
+.toc a{display:flex;gap:9px;font-family:var(--sans);font-size:12.5px;line-height:1.5;
+  color:var(--muted);padding:5px 8px 5px 0;border:0;border-left:2px solid transparent;
+  padding-left:10px;text-align:left;transition:color .15s,border-color .15s}
+.toc a span{font-family:var(--num);font-size:11px;color:color-mix(in srgb,var(--muted) 70%,transparent);
+  padding-top:1px}
+.toc a:hover{color:var(--ink)}
+.toc a.active{color:var(--accent);border-left-color:var(--accent)}
+.toc a.active span{color:var(--accent)}
+.rail-foot{margin-top:26px;font-family:var(--sans);font-size:11px;color:var(--muted);
+  border-top:1px solid var(--rule);padding-top:12px}
+
+/* 正文 */
+.content{padding:0 44px 80px 56px;min-width:0}
+.prose{max-width:var(--maxw)}
+.prose--wide{max-width:54rem}
+.prose--wide table{font-size:13.5px}
+.prose--wide thead th{font-size:12px;white-space:normal}
+.ch-head{position:relative;padding:52px 0 0;margin-bottom:34px}
+.ch-ghost{position:absolute;top:-6px;left:-14px;font-family:var(--num);font-size:190px;
+  line-height:1;color:color-mix(in srgb,var(--accent) 9%,transparent);z-index:0;
+  letter-spacing:-.04em;pointer-events:none;user-select:none}
+.ch-kicker{position:relative;font-family:var(--sans);font-size:11.5px;letter-spacing:.2em;
+  color:var(--accent);text-transform:uppercase;margin-bottom:12px}
+.ch-head h1{position:relative;font-family:var(--sans);font-size:37px;line-height:1.28;
+  font-weight:640;letter-spacing:-.015em;margin:0;color:var(--ink)}
+.ch-rule{height:1px;background:var(--ink);opacity:.85;margin-top:26px;width:64px}
+
+.sec{margin-top:52px}
+.sec h2{position:relative;font-family:var(--sans);font-size:24px;line-height:1.4;font-weight:620;
+  letter-spacing:-.01em;margin:0 0 20px;padding-top:18px;border-top:1px solid var(--rule);
+  display:flex;align-items:baseline;gap:12px}
+.sec-num{font-family:var(--num);font-size:13px;color:var(--accent);letter-spacing:.06em;
+  border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:999px;
+  padding:1px 7px;flex:none;position:relative;top:-2px}
+h3{font-family:var(--sans);font-size:19px;font-weight:620;margin:34px 0 10px;color:var(--navy);
+  letter-spacing:-.005em}
+h4{font-family:var(--sans);font-size:16px;font-weight:600;margin:24px 0 8px;color:var(--ink-soft)}
+p{margin:0 0 1.05em}
+.prose > p:first-of-type::first-letter{font-size:2.6em;float:left;line-height:.92;
+  padding:6px 8px 0 0;color:var(--accent);font-family:var(--serif)}
+strong{font-weight:700;color:var(--ink);
+  background:linear-gradient(transparent 60%,color-mix(in srgb,var(--accent) 15%,transparent) 60%)}
+[data-theme="dark"] strong{background:linear-gradient(transparent 60%,color-mix(in srgb,var(--accent) 22%,transparent) 60%)}
+
+ul,ol{margin:0 0 1.1em;padding-left:1.35em}
+li{margin:.32em 0}
+li::marker{color:var(--accent)}
+
+/* 表格 */
+.table-wrap{margin:26px 0;overflow-x:auto;border:1px solid var(--rule);border-radius:3px;
+  background:color-mix(in srgb,var(--paper-2) 55%,var(--paper))}
+table{width:100%;border-collapse:collapse;font-family:var(--sans);font-size:14.5px;line-height:1.62}
+thead th{position:sticky;top:0;background:var(--paper-2);text-align:left;font-weight:600;
+  font-size:12.5px;letter-spacing:.04em;color:var(--ink-soft);padding:11px 14px;
+  border-bottom:1px solid var(--rule);white-space:nowrap}
+tbody td{padding:10px 14px;border-bottom:1px solid color-mix(in srgb,var(--rule) 65%,transparent);
+  vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:color-mix(in srgb,var(--paper-2) 35%,transparent)}
+tbody tr:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+tbody td:first-child{font-weight:600;color:var(--ink)}
+.table--failure thead th{color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--paper-2))}
+.table--spec thead th{color:var(--teal);background:color-mix(in srgb,var(--teal) 7%,var(--paper-2))}
+
+/* 代码 */
+.diagram{margin:34px 0;padding:26px 20px;background:#fbfaf6;border:1px solid var(--line,#e4dfd2);border-radius:4px;overflow-x:auto}
+.diagram .mermaid{display:flex;justify-content:center;font-size:14px}
+.diagram svg{max-width:100%;height:auto}
+.diagram figcaption{margin-top:12px;text-align:center;font-size:13px;color:#7a7466}
+.code{position:relative;margin:26px 0;border-radius:4px;overflow:hidden;
+  background:#17181c;border:1px solid #0d0e11}
+.code pre{margin:0;padding:20px 22px;overflow-x:auto}
+.code code{font-family:var(--mono);font-size:13px;line-height:1.75;color:#e8e3d7;
+  background:none;padding:0;white-space:pre}
+.code--ascii code{font-size:12.5px;line-height:1.6;color:#d8d2c4}
+.code-lang{position:absolute;top:9px;right:52px;font-family:var(--mono);font-size:10.5px;
+  letter-spacing:.1em;color:#7d7768;text-transform:uppercase}
+.copy{position:absolute;top:6px;right:8px;font-family:var(--sans);font-size:10.5px;
+  color:#8b8577;background:transparent;border:1px solid #33333a;border-radius:3px;
+  padding:3px 7px;cursor:pointer;opacity:0;transition:opacity .15s}
+.code:hover .copy{opacity:1}
+.copy:hover{color:#e8e3d7;border-color:#55555f}
+code{font-family:var(--mono);font-size:.87em;background:color-mix(in srgb,var(--ink) 7%,transparent);
+  padding:.12em .38em;border-radius:3px}
+
+/* 引用与组件 */
+blockquote{margin:24px 0;padding:4px 0 4px 18px;border-left:2px solid var(--rule);color:var(--ink-soft)}
+blockquote p{margin:.4em 0}
+.intro-card{margin:30px 0 34px;padding:22px 24px;background:color-mix(in srgb,var(--navy) 4%,var(--paper));
+  border:1px solid color-mix(in srgb,var(--navy) 18%,var(--rule));border-radius:3px}
+.intro-label{font-family:var(--sans);font-size:10.5px;letter-spacing:.22em;color:var(--navy);
+  text-transform:uppercase;margin-bottom:8px}
+.intro-title{font-family:var(--sans);font-size:14px;color:var(--ink);margin-bottom:10px}
+.intro-list{margin:0;padding-left:1.2em;font-size:16px;line-height:1.8}
+.intro-list li::marker{color:var(--navy)}
+
+.callout{position:relative;margin:26px 0;padding:18px 22px 18px 22px;border-radius:3px;
+  font-size:16.5px;line-height:1.8;border:1px solid}
+.callout-tag{position:absolute;top:-9px;left:14px;font-family:var(--sans);font-size:10.5px;
+  letter-spacing:.14em;padding:1px 8px;background:var(--paper);border-radius:2px}
+.callout--conclusion{border-color:color-mix(in srgb,var(--navy) 30%,transparent);
+  background:color-mix(in srgb,var(--navy) 5%,transparent)}
+.callout--conclusion .callout-tag{color:var(--navy);border:1px solid color-mix(in srgb,var(--navy) 30%,transparent)}
+.callout--warn{border-color:color-mix(in srgb,var(--amber) 35%,transparent);
+  background:color-mix(in srgb,var(--amber) 6%,transparent)}
+.callout--warn .callout-tag{color:var(--amber);border:1px solid color-mix(in srgb,var(--amber) 35%,transparent)}
+.callout--check{border-color:color-mix(in srgb,var(--teal) 32%,transparent);
+  background:color-mix(in srgb,var(--teal) 5%,transparent)}
+.callout--check .callout-tag{color:var(--teal);border:1px solid color-mix(in srgb,var(--teal) 32%,transparent)}
+
+.orn{height:1px;width:38px;background:var(--rule);margin:40px 0;position:relative}
+.orn::after{content:"";position:absolute;left:50%;top:-2px;width:5px;height:5px;
+  background:var(--accent);transform:translateX(-50%) rotate(45deg)}
+
+.closing{font-family:var(--sans);font-size:19px;line-height:1.75;color:var(--ink);
+  border-left:3px solid var(--accent);padding-left:18px;margin:22px 0}
+
+/* 翻页与页脚 */
+.pager{display:flex;gap:16px;margin:64px 0 0;max-width:var(--maxw)}
+.pager a,.pager i{flex:1;display:flex;flex-direction:column;gap:5px;padding:16px 18px;
+  border:1px solid var(--rule);border-radius:3px;border-bottom-width:1px}
+.pager a:hover{border-color:var(--accent)}
+.pager span{font-family:var(--sans);font-size:10.5px;letter-spacing:.16em;color:var(--muted)}
+.pager b{font-family:var(--sans);font-size:13.5px;font-weight:600;color:var(--ink)}
+.nav-next{text-align:right}
+.foot{max-width:var(--maxw);margin:52px 0 0;padding-top:18px;border-top:1px solid var(--rule);
+  font-family:var(--sans);font-size:11.5px;color:var(--muted);letter-spacing:.04em}
+
+/* 首页 */
+.home-main{max-width:980px;margin:0 auto;padding:64px 34px 90px}
+.home-kicker{font-family:var(--sans);font-size:11px;letter-spacing:.22em;color:var(--accent);
+  text-transform:uppercase;margin-bottom:18px}
+.home-head h1{font-family:var(--sans);font-size:58px;line-height:1.1;font-weight:660;
+  letter-spacing:-.03em;margin:0 0 20px}
+.home-head h1 .dot{color:var(--accent)}
+.home-sub{font-size:17px;color:var(--ink-soft);max-width:34em;margin:0 0 46px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.card{display:flex;gap:16px;align-items:flex-start;padding:20px 20px 18px;border:1px solid var(--rule);
+  border-radius:3px;background:color-mix(in srgb,var(--paper-2) 40%,var(--paper));border-bottom-width:1px}
+.card:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 4%,var(--paper))}
+.card-num{font-family:var(--num);font-size:26px;line-height:1;color:var(--accent);opacity:.75;flex:none}
+.card-part{font-family:var(--sans);font-size:10.5px;letter-spacing:.14em;color:var(--muted);
+  text-transform:uppercase;margin-bottom:6px}
+.card-title{font-family:var(--sans);font-size:15.5px;font-weight:600;line-height:1.45;color:var(--ink)}
+.card-meta{margin-left:auto;font-family:var(--num);font-size:11px;color:var(--muted);flex:none}
+
+/* 响应式 */
+@media(max-width:1000px){
+  .shell{grid-template-columns:1fr}
+  .rail{display:none}
+  .content{padding:0 26px 60px}
+  .ch-ghost{font-size:140px}
+  .home-head h1{font-size:40px}
+}
+@media print{
+  .topbar,.rail,.progress,.pager,.copy{display:none}
+  body{background:#fff;font-size:11.5pt}
+  .content{padding:0}
+  .sec{break-inside:avoid-page}
+}
+</style>
+</head>
+<body>
+<div class="progress"><i id="bar"></i></div>
+<header class="topbar">
+  <a class="brand" href="index.html">Agent Platform<span>at Scale</span></a>
+  <div class="crumb">商城方案 M4</div>
+  <button class="theme" id="theme" aria-label="切换主题">☾</button>
+</header>
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-inner">
+      <div class="rail-label">本章目录</div>
+      <nav class="toc"><a href="#s1"><span>01</span>. 结论：不可变快照，加一个指针</a><a href="#s2"><span>02</span>. 35 个配置单元，四类平级</a><a href="#s3"><span>03</span>. 一个单元的五块 JSON</a><a href="#s4"><span>04</span>. 不继承、不合并：为什么是整单元</a><a href="#s5"><span>05</span>. 发布与回滚：一条事务，两步</a><a href="#s6"><span>06</span>. 冻结：一次 run 一个 bundle</a><a href="#s7"><span>07</span>. 模型与 Provider 外置：三张注册表</a><a href="#s8"><span>08</span>. 生效延迟 30 秒：发布不等于生效</a><a href="#s9"><span>09</span>. 多单元发布与灰度</a><a href="#s10"><span>10</span>. 可观测与审计</a><a href="#s11"><span>11</span>. 失败模式</a><a href="#s12"><span>12</span>. 否决与推翻条件</a><a href="#s13"><span>13</span>. 验收</a><a href="#s14"><span>14</span>. 复盘卡</a><a href="#s15"><span>15</span>. 延伸</a></nav>
+      <div class="rail-foot">商城方案</div>
+    </div>
+  </aside>
+  <main class="content">
+    <article class="prose{{WIDE}}"><header class="ch-head"><div class="ch-ghost">M4</div><div class="ch-kicker">商城方案</div><h1>控制面：配置单元与发布</h1><div class="ch-rule"></div></header>
+<blockquote><p>M2 管入口，M3 管身份，都是在 run 建起来之前的事。这一章讲控制面交出去的那份东西：哪个版本的配置在跑，怎么定下来，错了怎么退回去。</p><p>读完能回答四个问题：配置以什么为单位改、一次发布原子到什么程度、一个 run 的配置什么时候冻结、回滚为什么管不到在途的 run。</p></blockquote>
+<section class="sec" id="s1"><h2><span class="sec-num">01</span>1. 结论：不可变快照，加一个指针</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>名词</th><th>一句话</th><th>能不能改</th></tr></thead><tbody><tr><td>配置单元</td><td><code>(unit_type, unit_id)</code> 两段定位，四类平级，互不继承</td><td>名字不变</td></tr><tr><td>release</td><td>一个单元的一份完整 JSON 快照，带 checksum</td><td>发布后内容不可改</td></tr><tr><td>active 指针</td><td><code>(tenant_id, unit_type, unit_id) → release_id</code>，一个单元一行</td><td>一次 UPDATE</td></tr><tr><td>bundle</td><td>一次 run 解析出来的 <code>release_refs</code> 集合</td><td>绑在 run 上，不可改</td></tr></tbody></table></div>
+<p>三件事一句话说清：发布是插一条新 release 再拨指针；回滚是把指针拨回旧 release；冻结是在 run 创建时把这个租户所有单元的 active 一次读出来写进 run。前两件是写操作，第三件是读操作，它们都不碰已经在跑的 run。</p>
+<p>现在有 35 个配置单元，发布最慢 30 秒生效，单份配置不超过 256KB。这三个数后面每节都会用到。</p>
+</section>
+<section class="sec" id="s2"><h2><span class="sec-num">02</span>2. 35 个配置单元，四类平级</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>unit_type</th><th>数量</th><th>例子</th><th>谁来读</th></tr></thead><tbody><tr><td><code>flow</code></td><td>4</td><td><code>flow:main_agent:c</code> / <code>:b</code> / <code>:ops</code>、<code>flow:preflight</code></td><td>主 Agent 编排入口、前置护栏</td></tr><tr><td><code>agent</code></td><td>29</td><td><code>agent:c.after_sale</code>、<code>agent:c.after_sale.review</code>、<code>agent:route_classifier</code></td><td>24 个子 Agent 加 5 个平台级</td></tr><tr><td><code>app</code></td><td>2</td><td><code>app:tool_gateway</code>、<code>app:memory_engine</code></td><td>网关策略、记忆治理 Worker</td></tr><tr><td><code>worker</code></td><td>0</td><td>预留</td><td>暂无</td></tr></tbody></table></div>
+<p>把 33 个 Agent 配置单元数一遍就对上：3 个主 Agent 是三个 <code>flow:main_agent:*</code>，24 个子 Agent 是 18 域主理加 6 个审核，6 个平台级里 guard 是 <code>flow:preflight</code>，其余 5 个（route_classifier、memory_extract、session_summary、member_summary、eval_judge）是 <code>agent:*</code>。再加 2 个 app 策略单元，一共 35 个配置单元。</p>
+<p>四条规则定了这套模型的形状：</p>
+<ul><li>四类平级，不互相引用。一个 flow 单元可以写 <code>subagents</code> 白名单，写的是 id，不是另一个单元的 release。</li><li>不做跨单元继承与合并。一次执行只读自己所属单元的那一份快照。</li><li>不设 node 单元。节点 prompt 放在所属 flow 或 agent 的 <code>prompts</code> 映射里，一个流程的节点不各自发布。</li><li>模型与 Provider 外置。单元里只写 <code>provider_ref</code> / <code>model_ref</code> / <code>params</code>，真正的地址、适配器、密钥引用在平台注册表（第 7 节）。</li></ul>
+<p>固定流程 <code>flow:&lt;id&gt;</code> 按需新增，不在 33 之列；<code>task_type</code> 白名单里登记的每条固定流程对应一个 flow 单元。</p>
+</section>
+<section class="sec" id="s3"><h2><span class="sec-num">03</span>3. 一个单元的五块 JSON</h2>
+<figure class="code code--lang"><span class="code-lang">json</span><button class="copy" type="button">复制</button><pre><code>{
+  &quot;schema_version&quot;: 1,
+  &quot;model&quot;: {
+    &quot;provider_ref&quot;: &quot;primary_llm&quot;,
+    &quot;model_ref&quot;: &quot;mall_agent_200b&quot;,
+    &quot;params&quot;: { &quot;temperature&quot;: 0.2, &quot;max_tokens&quot;: 2048, &quot;timeout_ms&quot;: 12000 }
+  },
+  &quot;execution_mode&quot;: &quot;react&quot;,
+  &quot;tools&quot;: [&quot;c.after_sale.view&quot;, &quot;c.after_sale.refund_apply&quot;, &quot;c.order.view&quot;],
+  &quot;prompts&quot;: { &quot;system&quot;: { &quot;version&quot;: &quot;v7&quot;, &quot;template&quot;: &quot;...&quot; } },
+  &quot;limits&quot;: { &quot;max_steps&quot;: 6, &quot;max_tool_calls&quot;: 6, &quot;answer_max_chars&quot;: 1200 }
+}</code></pre></figure>
+<p>这是 <code>agent:c.after_sale</code> 的一份快照。五块各自归谁定，改了影响什么：</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>块</th><th>谁定 schema</th><th>改它影响什么</th><th>典型改动</th></tr></thead><tbody><tr><td><code>model</code></td><td>平台（三个注册表的引用）</td><td>这次调用走哪个模型、什么参数</td><td>换成主力模型</td></tr><tr><td><code>tools</code></td><td>能力目录与权限（M5、M6）</td><td>这个子 Agent 能看见哪些能力</td><td>新增 <code>c.after_sale.refund_apply</code></td></tr><tr><td><code>prompts</code></td><td>领域，每段带 version</td><td>系统提示</td><td>改退款话术</td></tr><tr><td><code>limits</code></td><td>平台</td><td>步数、调用数、回答长度</td><td><code>max_steps</code> 从 6 提到 8</td></tr><tr><td><code>execution_mode</code></td><td>平台</td><td>react 还是固定 flow</td><td>把高频流程固化成 flow</td></tr></tbody></table></div>
+<p>发布前有四条硬校验：<code>config</code> 是 JSON 对象且建议不超过 256KB；<code>schema_version</code> 若存在须是大于等于 1 的整数；<code>model</code> 块只允许三个字段，不许内嵌 endpoint、adapter 或密钥；字段名里出现 <code>password</code> / <code>secret</code> / <code>token</code> / <code>api_key</code> 一律拒绝，只接受 <code>*_ref</code> 与 <code>secret_ref</code>。</p>
+<p>这些校验放在发布前，不放在运行时。运行时一天要解析 35 个单元、上亿次，校验一次的成本是每个 run 一次；而发布一周只有几十次。把判断挪到写入口，读路径只剩"按 id 取快照"。</p>
+</section>
+<section class="sec" id="s4"><h2><span class="sec-num">04</span>4. 不继承、不合并：为什么是整单元</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>看起来更省的做法</th><th>省了什么</th><th>代价</th></tr></thead><tbody><tr><td>字段级继承：全局 → 租户 → 单元合并</td><td>租户只写差异字段</td><td>拼出来的快照算不出稳定的 checksum；改全局一处，谁覆盖过它说不清；回滚不是原子</td></tr><tr><td>node 级配置单元：每个节点一份 release</td><td>只改一个节点</td><td>一条流程 8 个节点，改 3 个就是 3 次发布，中间态不能跑</td></tr><tr><td>把 model 与 provider 写进单元</td><td>少跳一次注册表</td><td>换模型要重发 33 个单元，密钥还可能被写进配置库</td></tr></tbody></table></div>
+<p>整单元快照有代价：租户要覆盖一个 15 字段的 agent 配置，就得写全 15 个字段。为此给运维一个派生动作：读 <code>tenant_id='*'</code> 的当前 release，原样拷出来，改其中两行，建一条属于 <code>t_a</code> 的新 release。派生是一次拷贝，不是继承，派生完两条 release 之间没有任何关系。</p>
+<p>还有一条硬边界：一次执行只读自己所属单元的快照，不读、不合并别的单元。子 Agent 的配置不继承主 Agent 的 prompt，主 Agent 也读不到子 Agent 的 prompt。</p>
+</section>
+<section class="sec" id="s5"><h2><span class="sec-num">05</span>5. 发布与回滚：一条事务，两步</h2>
+<figure class="code code--lang"><span class="code-lang">sql</span><button class="copy" type="button">复制</button><pre><code>BEGIN;
+-- 1) 新建 release：内容加 checksum，发布后不可改
+INSERT INTO config_release
+  (release_id, tenant_id, unit_type, unit_id, config, schema_version,
+   checksum, status, note, created_by)
+VALUES
+  (&#x27;rel_20261218_agent_c_after_sale_003&#x27;, &#x27;t_a&#x27;, &#x27;agent&#x27;, &#x27;c.after_sale&#x27;,
+   &#x27;{&quot;schema_version&quot;:1,&quot;model&quot;:{...},&quot;limits&quot;:{...}}&#x27;::jsonb, 1,
+   &#x27;&lt;sha256&gt;&#x27;, &#x27;published&#x27;, &#x27;退款口径话术 v3&#x27;, &#x27;ops_lin&#x27;);
+
+-- 2) 拨指针：一行 UPDATE
+INSERT INTO config_active (tenant_id, unit_type, unit_id, release_id, updated_by)
+VALUES (&#x27;t_a&#x27;, &#x27;agent&#x27;, &#x27;c.after_sale&#x27;,
+        &#x27;rel_20261218_agent_c_after_sale_003&#x27;, &#x27;ops_lin&#x27;)
+ON CONFLICT (tenant_id, unit_type, unit_id) DO UPDATE
+SET release_id = EXCLUDED.release_id,
+    updated_by = EXCLUDED.updated_by, updated_at = now();
+COMMIT;
+
+-- 回滚：只改指针，不新建 release
+UPDATE config_active
+SET release_id = &#x27;rel_20261217_agent_c_after_sale_002&#x27;,
+    updated_by = &#x27;ops_lin&#x27;, updated_at = now()
+WHERE tenant_id = &#x27;t_a&#x27; AND unit_type = &#x27;agent&#x27; AND unit_id = &#x27;c.after_sale&#x27;;</code></pre></figure>
+<div class="table-wrap"><table class="table"><thead><tr><th>操作</th><th>改什么</th><th>原子性</th><th>影响在途 run</th></tr></thead><tbody><tr><td>发布新 release</td><td>新插一行，再改指针一行</td><td>同一事务</td><td>不影响</td></tr><tr><td>回滚</td><td>改指针一行</td><td>一条 UPDATE</td><td>不影响</td></tr><tr><td>归档</td><td>release 的 <code>status</code> 改 <code>archived</code></td><td>一条 UPDATE</td><td>不影响</td></tr><tr><td>改已发布内容</td><td>不允许，触发器拒绝</td><td>—</td><td>—</td></tr></tbody></table></div>
+<p>已发布的 release 有触发器保护，内容与归属都改不了，只能把状态改成 archived。要改就新建一条 release。这是"配置是快照"的执行方式：任何一个历史 run 记着的 release_id，任何时候都还能读出来复算。</p>
+<p>checksum 是规范化 JSON 的 SHA-256。规范化指键排序、去掉多余空白。同一份内容两次算出不一样的 checksum，多半是序列化时键序变了或空格不同，不是内容变了。checksum 不参与决策，只在两个地方用：读回快照后核对内容没被改过；运维拷库、比对两套环境时核对内容一致。</p>
+</section>
+<section class="sec" id="s6"><h2><span class="sec-num">06</span>6. 冻结：一次 run 一个 bundle</h2>
+<figure class="diagram"><pre class="mermaid">flowchart TB
+  A[&quot;POST /v1/runs&quot;] --&gt; B[&quot;RunManager.create_run&quot;]
+  B --&gt; C[&quot;ConfigProvider.resolve_active_configs(tenant_id)&quot;]
+  C --&gt; D[&quot;逐单元：tenant 指针 → &#x27;*&#x27; 全局默认&quot;]
+  D --&gt;|&quot;都没有&quot;| E[&quot;SERVICE_UNAVAILABLE&quot;]
+  D --&gt; F[&quot;release_refs 35 条&lt;br/&gt;&#x27;agent:c.after_sale&#x27; → rel_...&quot;]
+  F --&gt; G[&quot;bundle_id = cfg_&lt;16 hex&gt;&lt;br/&gt;由 release_refs 规范化取哈希&quot;]
+  G --&gt; H[&quot;run.config_refs 冻结&quot;]
+  H --&gt; I[&quot;run.started 带 release_id = bundle_id&lt;br/&gt;与 config_release_refs&quot;]
+  I --&gt; J[&quot;执行期按冻结的 release_id&lt;br/&gt;get_snapshot(tenant_id, release_id)&quot;]</pre></figure>
+<div class="table-wrap"><table class="table"><thead><tr><th>时刻</th><th>谁读</th><th>读什么</th><th>读不到</th></tr></thead><tbody><tr><td>run 创建</td><td>RunManager</td><td>35 行 active 指针</td><td>某单元没有 active → <code>SERVICE_UNAVAILABLE</code>，可重试</td></tr><tr><td>执行</td><td>主 Agent、子 Agent</td><td>按冻结的 <code>release_id</code> 读快照</td><td>只是读不到才算 <code>DEPENDENCY_UNAVAILABLE</code></td></tr><tr><td>观测</td><td>前端</td><td><code>run.started</code> 里的 <code>release_id</code> 与 <code>config_release_refs</code></td><td>—</td></tr><tr><td>上游</td><td>BFF</td><td>claim 里的 <code>release_id</code> 一律忽略</td><td>—</td></tr></tbody></table></div>
+<p>最后一个要单独说。上游带 <code>release_id</code> 会被忽略，因为那等于让调用方选版本。允许它之后，灰度、回滚、租户覆盖三条同时失效：客户端可以永远钉在旧版上跳过修复，也可以试新版的 bug。</p>
+<p><code>bundle_id</code> 是 <code>cfg_</code> 加 16 位十六进制，由 <code>release_refs</code> 规范化后的哈希算出。同一组 35 条引用算出同一个 id，所以它既是这次的版本标识，也是"这组配置"的内容指纹。排查"那个答错的 run 用了哪版"时，从 run 拿 bundle_id，从 bundle 拿 35 条 release_id，再读 35 份快照。</p>
+<p>resolution 读的是 35 行，不是 35 次事务。如果发布正好夹在中间，一个 run 可能看到主 Agent 新、子 Agent 旧。这样的混合态在单单元发布里不会出现（只有一行变），在跨单元发布里要靠第 9 节的顺序来规避。</p>
+</section>
+<section class="sec" id="s7"><h2><span class="sec-num">07</span>7. 模型与 Provider 外置：三张注册表</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>注册表</th><th>主键</th><th>关键列</th><th>改了要重发配置吗</th></tr></thead><tbody><tr><td><code>model_provider</code></td><td><code>provider_id</code></td><td><code>adapter</code> / <code>base_url</code> / <code>secret_ref</code> / <code>timeout_ms</code> / <code>enabled</code></td><td>不用，按 TTL 热更新</td></tr><tr><td><code>model_definition</code></td><td><code>model_id</code></td><td><code>display_name</code> / <code>capabilities</code> / <code>context_window</code> / <code>enabled</code></td><td>不用</td></tr><tr><td><code>provider_model</code></td><td><code>(provider_id, model_id)</code></td><td><code>remote_model</code> / <code>enabled</code></td><td>不用</td></tr></tbody></table></div>
+<p>执行单元读到 <code>model.*</code> 之后调一次 ModelRegistry.resolve，三张表的三行都得在、都得 enabled，缺一个就 <code>SERVICE_UNAVAILABLE</code>，fail-closed。把"换模型"拆成两件事：换某个单元用哪个模型，要重发这个单元的 release；换这个模型指向哪个远端模型名，改 <code>provider_model.remote_model</code> 一行，按 TTL 生效，35 个单元不用动。</p>
+<p><code>secret_ref</code> 只能是形如 <code>LLM_PRIMARY_API_KEY</code> 的环境变量名，正则为 <code>^[A-Z][A-Z0-9_]*$</code>。库里存的是这个名字，不是值；真实密钥由 K8s Secret、External Secrets、KMS 或 Vault 注入同名环境变量。轮换密钥就更新 Secret、让客户端重读，配置不用改、不用重发。日志与响应也不打印密钥。</p>
+</section>
+<section class="sec" id="s8"><h2><span class="sec-num">08</span>8. 生效延迟 30 秒：发布不等于生效</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>缓存</th><th>键</th><th>有效期</th><th>上限</th></tr></thead><tbody><tr><td>active 映射</td><td><code>(tenant_id, unit_type, unit_id)</code></td><td>30 秒</td><td>1000</td></tr><tr><td>release 快照</td><td><code>release_id</code>，不可变</td><td>不设过期，按 LRU（Least Recently Used，最近最少使用）淘汰</td><td>1000</td></tr><tr><td>模型注册表解析结果</td><td>三表合并后</td><td>30 秒</td><td>同上</td></tr></tbody></table></div>
+<p>缓存是进程内的，没有 Redis，也没有 PG NOTIFY，多副本各自一份，最大偏差就是 30 秒。所以"发布成功"不等于"全量已生效"。发布后有一套固定动作：等一个 TTL；看 <code>config.unit_resolved</code> 日志里新 release_id 的占比到 100%；观察 2 分钟错误率与转人工率；不对就回滚，再等一个 TTL。</p>
+<p>30 秒这个数是这样定的：单 run 一天调 35 次解析，直读数据库要多出一次往返；30 秒内的旧版窗口在灰度时是正常的观察窗。要更短就把 TTL 设 0（每次直读数据库，多 35 次查询），要秒级全网失效就得引入广播，那是另一套复杂度（见第 12 节）。</p>
+</section>
+<section class="sec" id="s9"><h2><span class="sec-num">09</span>9. 多单元发布与灰度</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>变更</th><th>发布顺序</th><th>为什么是这个序</th></tr></thead><tbody><tr><td>加一个新能力</td><td>子 Agent 单元 → 主 Agent 白名单 → 域路由</td><td>被调用方先能接，调用方后放开</td></tr><tr><td>删一个能力</td><td>主 Agent 白名单 → 子 Agent 单元</td><td>先撤入口再拆屋子</td></tr><tr><td>改 prompt</td><td>单个单元，直接发</td><td>一条快照，一次指针</td></tr><tr><td>换模型</td><td>先改注册表启用，再发该单元 release</td><td>指向不存在的东西会 fail-closed</td></tr><tr><td>加一个租户覆盖</td><td>只发该租户的 release，不动 <code>*</code></td><td>租户指针优先于全局</td></tr></tbody></table></div>
+<p>跨单元发布不是一条事务，没有一个 35 行一起切的事务。两条规则把中间态压到可接受：先松后紧（新增先发被调用方，删除先撤调用方）；每一步之间等一个 TTL（30 秒）再看指标，确认这一阶段没出事才发下一步。</p>
+<p>灰度只靠一个机制：<strong>租户指针</strong>。租户是商家，所以灰度的单位是一个商家，不是一台机器、也不是 1% 的随机流量：</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>阶段</th><th>指针写在哪</th><th>覆盖</th><th>最少观察</th><th>看什么</th></tr></thead><tbody><tr><td>影子</td><td>单独一个 <code>t_pilot</code> 的指针</td><td>1 个商家</td><td>1 个 TTL</td><td>schema 校验、resolve 报错</td></tr><tr><td>试点</td><td>该租户指针</td><td>1 个商家全部流量</td><td>1 天</td><td>转人工率、错误码分布、首字延迟 p95</td></tr><tr><td>全量</td><td><code>tenant_id='*'</code></td><td>其余所有租户</td><td>—</td><td>发布后 10 分钟的 p95 与告警</td></tr></tbody></table></div>
+<p>回滚和发布同权：试点阶段删掉该租户的指针就退回全局默认（或指回旧的 release）；全量阶段把 <code>*</code> 指回旧 release。两种回滚都只影响新 run。</p>
+</section>
+<section class="sec" id="s10"><h2><span class="sec-num">10</span>10. 可观测与审计</h2>
+<p>span 四个：<code>config.resolve_unit</code>、<code>config.resolve_bundle</code>、<code>config.load_snapshot</code>、<code>model_registry.resolve</code>。日志事件六个：<code>config.unit_resolved</code>、<code>config.bundle_resolved</code>、<code>config.unit_missing</code>、<code>config.load_snapshot</code>、<code>model_registry.resolved</code>、<code>model_registry.unavailable</code>。日志里只有 <code>tenant_id</code> / <code>unit_type</code> / <code>unit_id</code> / <code>release_id</code> / <code>bundle_id</code> / <code>checksum</code> / <code>provider_id</code> / <code>model_id</code> / <code>remote_model</code> 这类标识，没有 config 原文，没有 prompt 文本，也没有密钥。</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>指标</th><th>定义</th><th>告警线</th></tr></thead><tbody><tr><td>生效延迟</td><td>指针更新到第一个带新 release_id 的 run.started 的耗时 p95</td><td>超过 60 秒</td></tr><tr><td>解析失败</td><td><code>config.unit_missing</code> 与 <code>SERVICE_UNAVAILABLE</code> 的占比</td><td>超过 0.1%</td></tr><tr><td>发布回滚率</td><td>24 小时内被回滚的发布占比</td><td>超过 20%</td></tr><tr><td>快照读耗时</td><td><code>config.load_snapshot</code> 的 p95</td><td>超过 10 毫秒</td></tr></tbody></table></div>
+<p>审计靠表上的列：<code>created_by</code>、<code>created_at</code>、<code>updated_by</code>、<code>updated_at</code>、<code>note</code>。release 表只增不改，active 表每行留着最后一次拨动的人与时间。谁在什么时间把哪个单元从哪个 release 拨到哪个 release，翻表就能答上；要完整的变更史，另开一张 append-only 的发布流水表。</p>
+</section>
+<section class="sec" id="s11"><h2><span class="sec-num">11</span>11. 失败模式</h2>
+<div class="table-wrap"><table class="table table--failure"><thead><tr><th>现象</th><th>根因</th><th>修法</th></tr></thead><tbody><tr><td>发布后一分钟还在用旧配置</td><td>缓存 TTL 是 30 秒，以为发布是同步的</td><td>等一个 TTL，看 <code>config.unit_resolved</code> 里的 release_id</td></tr><tr><td>一个 run 里前一段旧 prompt、后一段新 prompt</td><td>执行中又读 active，没按冻结的 release 取快照</td><td>只允许 <code>run.config_refs</code>；禁止 run 内读 active 的路径</td></tr><tr><td>新域包上线，全站 503</td><td>漏发这个单元的 active</td><td>发布检查清单；回滚上一步；错误码可重试</td></tr><tr><td>运维想直接改 release 的内容</td><td>直接 UPDATE <code>config_release.config</code></td><td>触发器拒绝；改内容就是建新 release</td></tr><tr><td>上游传 release_id 能挑版本</td><td>信任了 claim 里的字段</td><td>运行时忽略它，只有 active 指针决定版本</td></tr><tr><td>回滚后仍旧报错</td><td>回滚只影响新 run，在途 run 还按旧快照跑</td><td>回滚加取消在途坏 run；等它结束</td></tr><tr><td>租户覆盖只写了两个字段，其余为空</td><td>以为覆盖是 merge</td><td>整单元快照；从全局派生一份再改</td></tr><tr><td>换一次模型要发 33 个单元</td><td>model 写死在每个 unit，没走注册表</td><td>单元只写三个引用；注册表热更新</td></tr><tr><td>密钥进了配置库</td><td>把 api_key 写进 model 块</td><td>只接受 <code>*_ref</code> 与 <code>secret_ref</code>；密钥走环境变量</td></tr><tr><td>同一份 JSON 两次 checksum 不同</td><td>序列化没规范化，键序或空格变了</td><td>规范化后算 SHA-256；对不上不发布</td></tr><tr><td>发布一半：主 Agent 新、子 Agent 旧</td><td>多单元非原子，顺序发错</td><td>先松后紧，子先主后，每步等一个 TTL</td></tr><tr><td>模型被下架，所有引用它的单元同时不可用</td><td>enabled 改成 false 前没查引用</td><td>下架前查 provider_model 引用；先切单元再停用</td></tr></tbody></table></div>
+</section>
+<section class="sec" id="s12"><h2><span class="sec-num">12</span>12. 否决与推翻条件</h2>
+<p>否掉的五种做法：字段级继承 overlay（checksum 算不稳、回滚不原子）；node 级配置单元（一次流程改动要发多条 release）；把 model 与 provider 内联进单元（换模型要重发 33 个单元）；用 Redis 或 PG NOTIFY 做即时失效（30 秒窗口够用，多副本广播不值这个复杂度）；让上游传 release_id 选版本（等于把灰度与回滚交给调用方）。</p>
+<p>推翻条件：</p>
+<ol><li>需要字段级灰度（一个 prompt 字段按比例放量）时，不改继承模型，改成同一单元两个 release，按 run 的哈希分桶指向不同 release。</li><li>发布到生效要压到 5 秒以内时，加 PG NOTIFY 广播失效，或者 TTL 设 0。</li><li>单租户单元数超过 200，或一天发布超过 100 次时，需要 bundle 级发布与发布编排器。</li><li>多副本缓存不一致引出可观测的客诉时，改中央缓存，或每次读主库。</li><li>单份配置超过 256KB 时，把长 prompt 挪到对象存储，配置里只放 checksum 与引用。</li></ol>
+</section>
+<section class="sec" id="s13"><h2><span class="sec-num">13</span>13. 验收</h2>
+<ol><li>用一句话说清 release、active 指针、bundle 三者的关系，以及回滚改的是哪张表哪一行。</li><li>给定一个租户，说明 resolve_active_configs 怎么回退到全局默认，某单元没有 active 时返回什么错误码。</li><li>为什么上游的 release_id 被忽略，允许它之后会破掉哪三条性质。</li><li>说出三个注册表各自的变更粒度，以及 <code>secret_ref</code> 是值还是名字。</li><li>发布十秒后发现错了，回滚要等多久，影响哪些 run。</li></ol>
+</section>
+<section class="sec" id="s14"><h2><span class="sec-num">14</span>14. 复盘卡</h2>
+<figure class="code code--ascii"><button class="copy" type="button">复制</button><pre><code>我原来以为配置是后台表单，改完保存就生效。实际是不可变 release 加一根指针，
+生效还要再等一个 30 秒的缓存 TTL。
+我原来以为回滚能把出问题的 run 也拉回来。实际 run 在创建时就把 35 个单元的 release 冻结了，
+回滚只影响之后新建的 run，在途的还得单独取消。</code></pre></figure>
+</section>
+<section class="sec" id="s15"><h2><span class="sec-num">15</span>15. 延伸</h2>
+<ul><li><strong>M5 域包与能力目录</strong>：<code>tools</code> 这一块里写的 id 从哪来。</li><li><strong>M6 能力权限</strong>：权限四层闸，与配置单元的关系是"配置准不准"与"这次许不许"。</li><li><strong>M9 状态与存储</strong>：<code>config_release</code> / <code>config_active</code> 的 RLS 与连接池里 <code>SET LOCAL</code> 的坑。</li><li><strong>M17 可观测、评测与上线</strong>：发布门禁里的评测。</li><li><strong>第 7 章 版本管理</strong>：<a href="../part-02-model/07-model-version-management.md">07</a> 讲模型与 prompt 的版本纪律。</li><li><strong>第 33 章 扩缩容</strong>：<a href="../part-09-ha/33-autoscaling.md">33</a> 讲发布与容量变化怎么错开。</li></ul>
+</section></article>
+    <nav class="pager"><a class="nav-prev" href="M3-principals-and-multi-surface.html"><span>上一章</span><b>M3 · 三类主体与多端：一个运行时，三张门</b></a><a class="nav-next" href="S1-two-truths.html"><span>下一章</span><b>S1 · 两个实现：真源放在相反的位置</b></a></nav>
+    <footer class="foot">Agent Platform at Scale · 亿级 Agent 平台工程 · 教学构造</footer>
+  </main>
+</div>
+<script>
+/* 每段独立成 IIFE：某一段依赖的元素不存在时，不能影响其他段 */
+(function(){
+  var t = document.getElementById('theme');
+  if(!t) return;
+  function load(){ try{ return localStorage.getItem('theme'); }catch(e){ return null; } }
+  function store(v){ try{ localStorage.setItem('theme', v); }catch(e){} }
+  function apply(v){
+    document.documentElement.dataset.theme = v;
+    t.textContent = v === 'dark' ? '\u2600' : '\u263e';
+    t.setAttribute('aria-label', v === 'dark' ? '\u5207\u6362\u5230\u6d45\u8272' : '\u5207\u6362\u5230\u6df1\u8272');
+  }
+  var sysDark = false;
+  try{ sysDark = !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); }catch(e){}
+  var cur = load() || (sysDark ? 'dark' : 'light');
+  apply(cur);
+  t.addEventListener('click', function(){
+    cur = cur === 'dark' ? 'light' : 'dark';
+    apply(cur); store(cur);
+  });
+})();
+
+(function(){
+  var bar = document.getElementById('bar');
+  if(!bar) return;
+  function onScroll(){
+    var h = document.documentElement;
+    var max = h.scrollHeight - h.clientHeight;
+    bar.style.width = (max > 0 ? (h.scrollTop / max * 100) : 0) + '%';
+  }
+  addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+})();
+
+(function(){
+  document.querySelectorAll('.copy').forEach(function(b){
+    b.addEventListener('click', function(){
+      var code = b.parentElement.querySelector('code').innerText;
+      navigator.clipboard.writeText(code).then(function(){
+        b.textContent = '\u5df2\u590d\u5236';
+        setTimeout(function(){ b.textContent = '\u590d\u5236'; }, 1200);
+      });
+    });
+  });
+})();
+
+(function(){
+  var links = [].slice.call(document.querySelectorAll('.toc a'));
+  var secs = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  if(!secs.length) return;
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      if(e.isIntersecting){
+        links.forEach(function(l){ l.classList.remove('active'); });
+        var i = secs.indexOf(e.target);
+        if(i >= 0) links[i].classList.add('active');
+      }
+    });
+  }, {rootMargin:'-15% 0px -70% 0px'});
+  secs.forEach(function(s){ if(s) io.observe(s); });
+})();
+</script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: false, theme: "neutral",
+    fontFamily: '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif',
+    flowchart: { curve: "basis", useMaxWidth: true, nodeSpacing: 36, rankSpacing: 50 },
+    sequence: { useMaxWidth: true, wrap: true } });
+  const nodes = [...document.querySelectorAll("pre.mermaid")];
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    const src = node.textContent;
+    try {
+      const { svg } = await mermaid.render("mmd-" + i, src);
+      node.innerHTML = svg;
+    } catch (e) {
+      node.innerHTML = '<pre style="color:#b23">图 ' + (i + 1) + ' 渲染失败：' + String(e.message || e) + '</pre>';
+    }
+  }
+</script>
+</body>
+</html>

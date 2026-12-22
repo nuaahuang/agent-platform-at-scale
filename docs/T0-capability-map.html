@@ -233,7 +233,7 @@ blockquote p{margin:.4em 0}
 <div class="orn"></div>
 <section class="sec" id="s1"><h2><span class="sec-num">01</span>1. 两层怎么分</h2>
 <p>仓库里有 55 个域、几百个包。按职责切开，只有两类：</p>
-<div class="table-wrap"><table class="table"><thead><tr><th></th><th>核心层</th><th>能力层</th></tr></thead><tbody><tr><td>数量</td><td>6 个包</td><td>其余全部</td></tr><tr><td>产物</td><td>ctx 键、事件类型、seam 契约</td><td>工具、执行器、存储实现、连接器</td></tr><tr><td>被依赖方式</td><td>别人依赖它的契约</td><td>它依赖别人的契约</td></tr><tr><td>换掉它</td><td>换循环、换日志实现</td><td>换一个工具、换一个后端</td></tr><tr><td>名字</td><td><code>core/*</code>、<code>session-projection</code></td><td><code>tool-<em></code>、<code></em>-local</code>、<code><em>-policy</code>、<code>connector/</em></code></td></tr></tbody></table></div>
+<div class="table-wrap"><table class="table"><thead><tr><th></th><th>核心层</th><th>能力层</th></tr></thead><tbody><tr><td>数量</td><td>6 个包</td><td>其余全部</td></tr><tr><td>产物</td><td>ctx 键、事件类型、seam 契约</td><td>工具、执行器、存储实现、连接器</td></tr><tr><td>被依赖方式</td><td>别人依赖它的契约</td><td>它依赖别人的契约</td></tr><tr><td>换掉它</td><td>换循环、换日志实现</td><td>换一个工具、换一个后端</td></tr><tr><td>名字</td><td><code>core/*</code>、<code>session-projection</code></td><td><code>tool-*</code>、<code>*-local</code>、<code>*-policy</code>、<code>connector/*</code></td></tr></tbody></table></div>
 <p>判据只有一条：<strong>这个包有没有引入新的协调方式</strong>。引入新 ctx 键、新事件类型、新 seam 的，是核心；只消费已有契约的，是能力。</p>
 <p>按这条判据，<code>tool-bash</code> 是能力（它注册一个工具），<code>bash-sandbox</code> 也是能力（它提供一种执行后端），但 <code>sandbox</code> 这个 seam 定义是核心——它规定了"一个沙箱要实现哪几个方法"。</p>
 <figure class="diagram"><pre class="mermaid">flowchart TB
@@ -317,7 +317,7 @@ blockquote p{margin:.4em 0}
 </section>
 <section class="sec" id="s11"><h2><span class="sec-num">11</span>11. 怎么读这 90 个包</h2>
 <p>三层读法，从抽象到具体：</p>
-<ol><li><strong>先看 ctx 键</strong>（8 个）：哪八个能力面，比哪 90 个包重要。</li><li>**再看 <code>tool-*</code>**（约 20 个）：这是模型能做的事，也是产品功能的边界。</li><li><strong>最后按需看 <code>-local</code> / <code>-sandbox</code> / <code>connector</code></strong>：只在你要换实现或排查环境问题时才需要。</li></ol>
+<ol><li><strong>先看 ctx 键</strong>（8 个）：哪八个能力面，比哪 90 个包重要。</li><li><strong>再看 <code>tool-*</code></strong>（约 20 个）：这是模型能做的事，也是产品功能的边界。</li><li><strong>最后按需看 <code>-local</code> / <code>-sandbox</code> / <code>connector</code></strong>：只在你要换实现或排查环境问题时才需要。</li></ol>
 <p>反过来读（从包名一个一个看过去）会淹死在一堆 <code>ui-*</code> 和格式迁移包里。</p>
 </section>
 <section class="sec" id="s12"><h2><span class="sec-num">12</span>12. 失败模式</h2>

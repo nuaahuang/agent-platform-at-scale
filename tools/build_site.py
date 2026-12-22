@@ -37,10 +37,17 @@ def join_lines(buf):
 def inline(s):
     s = s.replace("<br>", "\x00BR\x00").replace("<br/>", "\x00BR\x00")
     s = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    s = re.sub(r"`([^`]+)`", lambda m: f"<code>{m.group(1)}</code>", s)
+    codes = []
+
+    def _hold(m):
+        codes.append(f"<code>{m.group(1)}</code>")
+        return f"\x01C{len(codes) - 1}\x01"
+
+    s = re.sub(r"`([^`]+)`", _hold, s)
     s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", lambda m: f'<a href="{m.group(2)}">{m.group(1)}</a>', s)
     s = re.sub(r"\*\*([^*]+)\*\*", lambda m: f"<strong>{m.group(1)}</strong>", s)
     s = re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", lambda m: f"<em>{m.group(1)}</em>", s)
+    s = re.sub(r"\x01C(\d+)\x01", lambda m: codes[int(m.group(1))], s)
     return s.replace("\x00BR\x00", "<br>")
 
 

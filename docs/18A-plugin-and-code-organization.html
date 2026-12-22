@@ -268,14 +268,14 @@ blockquote p{margin:.4em 0}
 <p>注册表也有顺序：先问你指定的，再问配置的，最后问 <code>fallbackRegistries</code>（默认 npmmirror）。<strong>但私有源永远不会落到公共源</strong>——如果 pnpm 自己指向的是私有源，只问它自己。这条规则防止内部包名泄露到公网。</p>
 </section>
 <section class="sec" id="s4"><h2><span class="sec-num">04</span>4. 代码怎么组织：两级目录的 monorepo</h2>
-<p>源码是一个 pnpm workspace，<code>pnpm-workspace.yaml</code> 里 8 类目录，其中 <code>packages/<em>/</em></code> 是主体：</p>
+<p>源码是一个 pnpm workspace，<code>pnpm-workspace.yaml</code> 里 8 类目录，其中 <code>packages/*/*</code> 是主体：</p>
 <figure class="code code--lang"><span class="code-lang">yaml</span><button class="copy" type="button">复制</button><pre><code>packages:
   - packages/*/*        # 两级：域/包
   - apps/*
   - vendor/*
   - native/system
   - python/sdk-runtime</code></pre></figure>
-<p><code>packages/<em>/</em></code> 这个两级结构是刻意的：第一级是<strong>域</strong>，全仓 15 个（core、llm、fs、session、tool、subagent、compaction、spill、storage、web、boot、bundle、client、api、util），第二级是<strong>包</strong>。找东西时先想域，再想包——平均每个域 6.7 个包。找东西时先想域，再想包。</p>
+<p><code>packages/*/*</code> 这个两级结构是刻意的：第一级是<strong>域</strong>，全仓 15 个（core、llm、fs、session、tool、subagent、compaction、spill、storage、web、boot、bundle、client、api、util），第二级是<strong>包</strong>。找东西时先想域，再想包——平均每个域 6.7 个包。找东西时先想域，再想包。</p>
 <p>版本策略是<strong>锁步</strong>：所有包同一个版本号（写作时是 <code>0.2.3-alpha.2</code>）。101 个包各自独立发版会让 <code>peerDependencies</code> 立刻变成地狱，锁步版本牺牲了"单独发一个小修复"的灵活性，换来了"装哪个组合都一致"。</p>
 <p>构建链是三件套：</p>
 <div class="table-wrap"><table class="table"><thead><tr><th>环节</th><th>工具</th></tr></thead><tbody><tr><td>库打包</td><td>tsdown（<code>^0.22.2</code>）</td></tr><tr><td>Web 客户端</td><td>Vite（<code>8.2.2</code>）</td></tr><tr><td>测试</td><td>Vitest（<code>^4.1.11</code>）</td></tr><tr><td>语言</td><td>TypeScript（<code>^6.0.3</code>）</td></tr><tr><td>运行时</td><td>Node `^24.22.3 \</td><td>\</td><td>&gt;=26.13.1`，纯 ESM</td></tr></tbody></table></div>
